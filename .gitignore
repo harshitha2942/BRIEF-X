@@ -1,0 +1,36 @@
+# Environment & secrets
+.env
+.env.*
+!.env.example
+!*/.env.example
+*.pem
+*.key
+*service-account*.json
+*credentials*.json
+
+# Python & Backend artifacts
+__pycache__/
+*.py[cod]
+*.pyo
+.venv/
+venv/
+env/
+.pytest_cache/
+backend/data/
+
+# Node / Next.js / Vercel
+node_modules/
+.next/
+out/
+dist/
+build/
+.vercel/
+*.tsbuildinfo
+frontend/next-env.d.ts
+
+# Supabase local temp files
+supabase/.temp/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
