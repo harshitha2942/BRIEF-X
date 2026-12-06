@@ -3,9 +3,6 @@ import re
 import time
 from typing import Type, TypeVar
 
-from google import genai
-from google.genai import errors as genai_errors
-from google.genai import types
 from pydantic import BaseModel, ValidationError
 
 from app.core.errors import AIProviderUnavailableError, AIResponseValidationError
@@ -15,7 +12,7 @@ T = TypeVar("T", bound=BaseModel)
 
 
 class GeminiProvider(LLMProvider):
-    """Google Gemini structured JSON provider with retries, timeout handling, and Pydantic validation."""
+    """Google Gemini structured JSON provider with lazy SDK init, retries, timeout, and Pydantic validation."""
 
     def __init__(
         self,
@@ -28,7 +25,16 @@ class GeminiProvider(LLMProvider):
         self.model = model
         self.timeout_seconds = timeout_seconds
         self.max_retries = max_retries
-        self._client = genai.Client(api_key=self.api_key) if self.api_key else None
+        self._client = None
+
+    def _get_client(self):
+        if not self.api_key:
+            return None
+        if self._client is None:
+            from google import genai
+
+            self._client = genai.Client(api_key=self.api_key)
+        return self._client
 
     @property
     def provider_name(self) -> str:
@@ -40,10 +46,14 @@ class GeminiProvider(LLMProvider):
         user_prompt: str,
         response_model: Type[T],
     ) -> T:
-        if not self._client:
+        client = self._get_client()
+        if not client:
             raise AIProviderUnavailableError(
                 "Gemini API key is not configured. Set GEMINI_API_KEY in the backend environment. Your original request has been preserved."
             )
+
+        from google.genai import errors as genai_errors
+        from google.genai import types
 
         last_error: Exception | None = None
         for attempt in range(self.max_retries + 1):
@@ -55,7 +65,7 @@ class GeminiProvider(LLMProvider):
                     response_schema=response_model,
                     http_options=types.HttpOptions(timeout=self.timeout_seconds * 1000),
                 )
-                response = self._client.models.generate_content(
+                response = client.models.generate_content(
                     model=self.model,
                     contents=user_prompt,
                     config=config,

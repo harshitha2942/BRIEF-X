@@ -3,9 +3,6 @@ import os
 import re
 from dataclasses import dataclass
 
-from docx import Document as DocxDocument
-from pypdf import PdfReader
-
 from app.core.config import get_settings
 from app.core.errors import ValidationFailureError
 
@@ -86,6 +83,8 @@ class TextExtractionService:
         if not content.startswith(b"%PDF"):
             raise ValidationFailureError("Invalid PDF file header.")
         try:
+            from pypdf import PdfReader
+
             reader = PdfReader(io.BytesIO(content))
             if reader.is_encrypted:
                 raise ValidationFailureError("Encrypted PDFs are not supported.")
@@ -106,6 +105,8 @@ class TextExtractionService:
         if not content.startswith(b"PK"):
             raise ValidationFailureError("Invalid DOCX file format.")
         try:
+            from docx import Document as DocxDocument
+
             doc = DocxDocument(io.BytesIO(content))
             parts = [p.text for p in doc.paragraphs if p.text and p.text.strip()]
             for table in doc.tables:

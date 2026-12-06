@@ -13,10 +13,9 @@ from app.models.schemas import (
     ProjectStatus,
 )
 from app.services.ai.factory import get_llm_provider
-from app.services.brief_generation_service import BriefGenerationService
+from app.services.registry import get_brief_service
 
 router = APIRouter(prefix="/api/projects", tags=["Brief"])
-_brief_service = BriefGenerationService()
 
 
 @router.post("/{project_id}/brief", response_model=BriefVersionOut)
@@ -44,7 +43,7 @@ def create_or_update_brief(
                 llm = get_llm_provider()
             except Exception:
                 llm = None
-        brief_content = _brief_service.generate_brief(project, reqs, questions, llm=llm)
+        brief_content = get_brief_service().generate_brief(project, reqs, questions, llm=llm)
 
     # Integrity rule: never silently drop unresolved open questions when approving
     open_qs = [

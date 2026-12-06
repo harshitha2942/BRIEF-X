@@ -7,10 +7,9 @@ from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
 from app.db.factory import get_repository
 from app.models.schemas import RequirementOut, RequirementStatus, RequirementUpdateRequest
-from app.services.validation_service import ValidationService
+from app.services.registry import get_validation_service
 
 router = APIRouter(tags=["Requirements"])
-_validator = ValidationService()
 
 
 @router.get("/api/projects/{project_id}/requirements", response_model=List[RequirementOut])
@@ -83,7 +82,7 @@ def update_requirement(
     if project:
         all_reqs = repo.list_requirements_for_project(project["id"], current_user["id"])
         all_qs = repo.list_questions_for_project(project["id"], current_user["id"])
-        completeness = _validator.calculate_completeness(all_reqs, all_qs)
+        completeness = get_validation_service().calculate_completeness(all_reqs, all_qs)
         repo.update_project(
             project["id"],
             current_user["id"],

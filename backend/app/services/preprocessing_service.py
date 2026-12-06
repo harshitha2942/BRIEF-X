@@ -11,25 +11,7 @@ class SentenceSpan:
 
 
 class PreprocessingService:
-    """NLP preprocessing service using spaCy (when available) with deterministic sentence-span fallback."""
-
-    def __init__(self) -> None:
-        self._nlp = self._load_spacy()
-
-    @staticmethod
-    def _load_spacy():
-        try:
-            import spacy  # type: ignore
-
-            try:
-                return spacy.load("en_core_web_sm")
-            except Exception:
-                nlp = spacy.blank("en")
-                if "sentencizer" not in nlp.pipe_names:
-                    nlp.add_pipe("sentencizer")
-                return nlp
-        except Exception:
-            return None
+    """Lightweight deterministic NLP preprocessing and sentence-span verification service."""
 
     def normalize_whitespace(self, text: str) -> str:
         cleaned = re.sub(r"\r\n?", "\n", text or "")
@@ -40,18 +22,9 @@ class PreprocessingService:
     def split_sentences(self, text: str) -> List[SentenceSpan]:
         if not text:
             return []
-        if self._nlp is not None:
-            doc = self._nlp(text)
-            spans = [
-                SentenceSpan(text=sent.text.strip(), start=sent.start_char, end=sent.end_char)
-                for sent in doc.sents
-                if sent.text.strip()
-            ]
-            if spans:
-                return spans
 
         spans: List[SentenceSpan] = []
-        for match in re.finditer(r"[^.!?\n]+(?:[.!?]+|\n|$)", text):
+        for match in re.finditer(r"[^.!?\u0964\u3002\uff01\uff1f\n]+(?:[.!?\u0964\u3002\uff01\uff1f]+|\n|$)", text):
             raw = match.group(0)
             stripped = raw.strip()
             if stripped:

@@ -1,12 +1,35 @@
 import io
 from typing import Any, Dict, List
 
-from docx import Document as DocxDocument
-from docx.shared import Pt, RGBColor
-from reportlab.lib import colors
-from reportlab.lib.pagesizes import LETTER
-from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
-from reportlab.platypus import KeepTogether, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+
+def _import_reportlab():
+    """Import ReportLab layout primitives lazily when rendering a PDF."""
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import LETTER
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import (
+        KeepTogether,
+        PageBreak,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
+
+    return (
+        colors,
+        LETTER,
+        ParagraphStyle,
+        getSampleStyleSheet,
+        KeepTogether,
+        PageBreak,
+        Paragraph,
+        SimpleDocTemplate,
+        Spacer,
+        Table,
+        TableStyle,
+    )
 
 
 def _brief_sections(content: Dict[str, Any]) -> List[tuple[str, List[str]]]:
@@ -30,6 +53,19 @@ class ExportService:
     """Exports structured project briefs into clean PDF (ReportLab) and DOCX (python-docx) files."""
 
     def render_pdf(self, project: Dict[str, Any], brief_version: Dict[str, Any]) -> bytes:
+        (
+            colors,
+            LETTER,
+            ParagraphStyle,
+            getSampleStyleSheet,
+            _KeepTogether,
+            _PageBreak,
+            Paragraph,
+            SimpleDocTemplate,
+            Spacer,
+            _Table,
+            _TableStyle,
+        ) = _import_reportlab()
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
             buffer,
@@ -100,6 +136,9 @@ class ExportService:
         return buffer.getvalue()
 
     def render_docx(self, project: Dict[str, Any], brief_version: Dict[str, Any]) -> bytes:
+        from docx import Document as DocxDocument
+        from docx.shared import Pt, RGBColor
+
         document = DocxDocument()
         title_heading = document.add_heading(f"BRIEFREADY Project Brief: {project['title']}", level=0)
         for run in title_heading.runs:
@@ -133,6 +172,19 @@ class ExportService:
         return buffer.getvalue()
 
     def render_proposal_pdf(self, project: Dict[str, Any], proposal_version: Dict[str, Any]) -> bytes:
+        (
+            colors,
+            LETTER,
+            ParagraphStyle,
+            getSampleStyleSheet,
+            KeepTogether,
+            PageBreak,
+            Paragraph,
+            SimpleDocTemplate,
+            Spacer,
+            Table,
+            TableStyle,
+        ) = _import_reportlab()
         buffer = io.BytesIO()
         doc = SimpleDocTemplate(
             buffer,

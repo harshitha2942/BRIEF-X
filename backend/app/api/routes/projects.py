@@ -15,10 +15,9 @@ from app.models.schemas import (
     ProjectOut,
     ProjectSummaryOut,
 )
-from app.services.text_extraction_service import TextExtractionService
+from app.services.registry import get_text_extraction_service
 
 router = APIRouter(prefix="/api/projects", tags=["Projects"])
-_text_extractor = TextExtractionService()
 
 
 @router.post("/extract-document", response_model=ExtractDocumentResponse)
@@ -28,7 +27,7 @@ async def extract_document_preview(
 ) -> ExtractDocumentResponse:
     content = await file.read()
     extracted = await run_in_threadpool(
-        _text_extractor.extract, file.filename or "upload.txt", content
+        get_text_extraction_service().extract, file.filename or "upload.txt", content
     )
     return ExtractDocumentResponse(
         filename=extracted.filename,
@@ -79,7 +78,7 @@ async def upload_project_document(
         raise NotFoundError("Project not found.")
     content = await file.read()
     extracted = await run_in_threadpool(
-        _text_extractor.extract, file.filename or "upload.txt", content
+        get_text_extraction_service().extract, file.filename or "upload.txt", content
     )
     doc = await run_in_threadpool(
         repo.create_document,

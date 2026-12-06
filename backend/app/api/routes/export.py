@@ -8,10 +8,9 @@ from app.core.errors import NotFoundError
 from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
 from app.db.factory import get_repository
-from app.services.export_service import ExportService
+from app.services.registry import get_export_service
 
 router = APIRouter(prefix="/api/projects", tags=["Export"])
-_exporter = ExportService()
 
 
 def _safe_slug(title: str) -> str:
@@ -45,7 +44,7 @@ def export_pdf(
     if not project:
         raise NotFoundError("Project not found.")
     brief_version = _resolve_brief_version(repo, project_id, current_user["id"], version)
-    pdf_bytes = _exporter.render_pdf(project, brief_version)
+    pdf_bytes = get_export_service().render_pdf(project, brief_version)
     filename = f"briefready-{_safe_slug(project['title'])}-v{brief_version['version_number']}.pdf"
     repo.create_audit_log(
         user_id=current_user["id"],
@@ -71,7 +70,7 @@ def export_docx(
     if not project:
         raise NotFoundError("Project not found.")
     brief_version = _resolve_brief_version(repo, project_id, current_user["id"], version)
-    docx_bytes = _exporter.render_docx(project, brief_version)
+    docx_bytes = get_export_service().render_docx(project, brief_version)
     filename = f"briefready-{_safe_slug(project['title'])}-v{brief_version['version_number']}.docx"
     repo.create_audit_log(
         user_id=current_user["id"],

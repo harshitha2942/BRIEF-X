@@ -5,10 +5,9 @@ from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
 from app.db.factory import get_repository
 from app.models.schemas import ProjectStatus, ValidationResultOut
-from app.services.validation_service import ValidationService
+from app.services.registry import get_validation_service
 
 router = APIRouter(prefix="/api/projects", tags=["Validation"])
-_validator = ValidationService()
 
 
 @router.post("/{project_id}/validate", response_model=ValidationResultOut)
@@ -24,7 +23,7 @@ def validate_project(
     reqs = repo.list_requirements_for_project(project_id, current_user["id"])
     questions = repo.list_questions_for_project(project_id, current_user["id"])
 
-    updated_reqs, updated_qs, result = _validator.validate_project(project, reqs, questions)
+    updated_reqs, updated_qs, result = get_validation_service().validate_project(project, reqs, questions)
 
     for r in updated_reqs:
         repo.update_requirement(

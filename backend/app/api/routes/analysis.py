@@ -18,19 +18,15 @@ from app.models.schemas import (
 )
 from app.services.ai.base import LLMProvider
 from app.services.ai.factory import get_llm_provider
-from app.services.classification_service import ClassificationService
-from app.services.contradiction_detection_service import ContradictionDetectionService
-from app.services.question_generation_service import QuestionGenerationService
-from app.services.requirement_extraction_service import RequirementExtractionService
-from app.services.validation_service import ValidationService
+from app.services.registry import (
+    get_classification_service,
+    get_contradiction_service,
+    get_extraction_service,
+    get_question_service,
+    get_validation_service,
+)
 
 router = APIRouter(prefix="/api/projects", tags=["Analysis"])
-
-_extractor = RequirementExtractionService()
-_classifier = ClassificationService()
-_contradictions = ContradictionDetectionService()
-_question_gen = QuestionGenerationService()
-_validator = ValidationService()
 
 _ANALYSIS_LOCKS_GUARD = threading.Lock()
 _ANALYSIS_LOCKS: Dict[str, threading.Lock] = {}
@@ -69,7 +65,7 @@ def analyze_project(
             existing_reqs = repo.list_requirements_for_project(project_id, current_user["id"])
             if existing_reqs:
                 existing_qs = repo.list_questions_for_project(project_id, current_user["id"])
-                _, _, validation_res = _validator.validate_project(
+                _, _, validation_res = get_validation_service().validate_project(
                     project, existing_reqs, existing_qs
                 )
                 return AnalysisOut(
@@ -81,7 +77,7 @@ def analyze_project(
 
         raw_request = project["raw_request"]
         try:
-            normalized_text, llm_payload = _extractor.extract_and_classify(llm, raw_request)
+            normalized_text, llm_payload = get_extraction_service().extract_and_classify(llm, raw_request)
         except (AIProviderUnavailableError, AIResponseValidationError) as exc:
             repo.update_project(
                 project_id,
@@ -96,7 +92,7 @@ def analyze_project(
             )
             raise
 
-        prepared_reqs = _classifier.prepare_requirements(
+        prepared_reqs = get_classification_service().prepare_requirements(
             llm_payload.requirements,
             raw_request=raw_request,
             normalized_request=normalized_text,
@@ -106,7 +102,7 @@ def analyze_project(
             if not r.get("id"):
                 r["id"] = str(uuid.uuid4())
 
-        det_conflicts = _contradictions.detect_deterministic_conflicts(raw_request, prepared_reqs)
+        det_conflicts = get_contradiction_service().detect_deterministic_conflicts(raw_request, prepared_reqs)
         code_map = {r["code"]: r for r in prepared_reqs}
         for conflict in det_conflicts:
             ca = code_map.get(conflict["code_a"])
@@ -124,14 +120,14 @@ def analyze_project(
                     if "POTENTIAL_CONFLICT" not in cb["validation_flags"]:
                         cb["validation_flags"].append("POTENTIAL_CONFLICT")
 
-        built_questions = _question_gen.build_questions(llm_payload.questions, prepared_reqs)
+        built_questions = get_question_service().build_questions(llm_payload.questions, prepared_reqs)
         for q in built_questions:
             if not q.get("id"):
                 q["id"] = str(uuid.uuid4())
 
         # Run deterministic validation in memory BEFORE writing once to DB
         in_mem_project = {**project, "normalized_request": normalized_text, "last_error": None}
-        validated_reqs, validated_qs, validation_res = _validator.validate_project(
+        validated_reqs, validated_qs, validation_res = get_validation_service().validate_project(
             in_mem_project, prepared_reqs, built_questions
         )
 
@@ -191,7 +187,7 @@ def get_analysis(
         reqs = f_reqs.result()
         questions = f_qs.result()
 
-    _, _, validation_res = _validator.validate_project(project, reqs, questions)
+    _, _, validation_res = get_validation_service().validate_project(project, reqs, questions)
     return AnalysisOut(
         project=ProjectOut(**project),
         requirements=[RequirementOut(**r) for r in reqs],

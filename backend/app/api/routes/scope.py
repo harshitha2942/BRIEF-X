@@ -16,10 +16,9 @@ from app.models.schemas import (
 )
 from app.services.ai.base import LLMProvider
 from app.services.ai.factory import get_llm_provider
-from app.services.scope_generation_service import ScopeGenerationService
+from app.services.registry import get_scope_service
 
 router = APIRouter(prefix="/api/projects", tags=["Scope"])
-_scope_service = ScopeGenerationService()
 
 
 @router.post("/{project_id}/scope", response_model=ScopeVersionOut)
@@ -65,7 +64,7 @@ def create_or_update_scope(
             for r in reqs
             if r.get("status") == "CONFIRMED" and r.get("human_review_status") == "APPROVED"
         ]
-        scope_content.unresolved_warnings = _scope_service.build_unresolved_warnings(
+        scope_content.unresolved_warnings = get_scope_service().build_unresolved_warnings(
             reqs, questions, approved_reqs
         )
     else:
@@ -74,7 +73,7 @@ def create_or_update_scope(
             if (req_body.regenerate or not repo.get_latest_scope_version(project_id, current_user["id"]))
             else None
         )
-        scope_content = _scope_service.generate_scope(
+        scope_content = get_scope_service().generate_scope(
             project, reqs, questions, latest_brief=latest_brief, llm=use_llm
         )
 

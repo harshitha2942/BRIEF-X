@@ -17,12 +17,9 @@ from app.models.schemas import (
 )
 from app.services.ai.base import LLMProvider
 from app.services.ai.factory import get_llm_provider
-from app.services.export_service import ExportService
-from app.services.proposal_generation_service import ProposalGenerationService
+from app.services.registry import get_export_service, get_proposal_service
 
 router = APIRouter(prefix="/api/projects", tags=["Proposal"])
-_proposal_service = ProposalGenerationService()
-_exporter = ExportService()
 
 
 def _safe_slug(title: str) -> str:
@@ -71,7 +68,7 @@ def create_or_update_proposal(
             if (req_body.regenerate or not repo.get_latest_proposal_version(project_id, current_user["id"]))
             else None
         )
-        proposal_content = _proposal_service.generate_proposal(
+        proposal_content = get_proposal_service().generate_proposal(
             project=project,
             requirements=reqs,
             latest_brief=latest_brief,
@@ -171,7 +168,7 @@ def export_proposal_pdf(
         if not prop_version:
             raise NotFoundError("No proposal version exists to export. Generate a proposal first.")
 
-    pdf_bytes = _exporter.render_proposal_pdf(project, prop_version)
+    pdf_bytes = get_export_service().render_proposal_pdf(project, prop_version)
     filename = f"briefready-proposal-{_safe_slug(project['title'])}-v{prop_version['version_number']}.pdf"
     repo.create_audit_log(
         user_id=current_user["id"],

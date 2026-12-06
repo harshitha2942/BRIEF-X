@@ -3,12 +3,14 @@ services:
     name: briefready-api
     runtime: python
     rootDir: backend
-    buildCommand: pip install -r requirements.txt
-    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT
+    buildCommand: pip install --no-cache-dir -r requirements.txt
+    startCommand: uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1
     healthCheckPath: /api/health
     envVars:
       - key: APP_ENV
         value: production
+      - key: PYTHONUNBUFFERED
+        value: "1"
       - key: STORAGE_BACKEND
         value: supabase
       - key: LLM_PROVIDER
