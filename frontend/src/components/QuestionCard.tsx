@@ -13,6 +13,9 @@ interface QuestionCardProps {
 export const QuestionCard = React.memo(function QuestionCard({ question, onSubmitAnswer }: QuestionCardProps) {
   const [answer, setAnswer] = useState(question.user_answer || "");
   const [saving, setSaving] = useState(false);
+  const [showEnglish, setShowEnglish] = useState(false);
+  const lang = (question.preferred_language || "en").toUpperCase();
+  const hasEnVersion = Boolean(question.question_text_en && question.question_text_en !== question.question_text);
 
   const handleSave = async () => {
     if (!answer.trim()) return;
@@ -56,7 +59,20 @@ export const QuestionCard = React.memo(function QuestionCard({ question, onSubmi
       </div>
 
       <div>
-        <h3 className="text-base font-semibold text-[#102449]">{question.question_text}</h3>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <h3 className="text-base font-semibold text-[#102449]">
+            {showEnglish && question.question_text_en ? question.question_text_en : question.question_text}
+          </h3>
+          {hasEnVersion && (
+            <button
+              type="button"
+              onClick={() => setShowEnglish((v) => !v)}
+              className="shrink-0 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-2.5 py-1 text-[11px] font-semibold text-[#087E98] hover:border-[#06C8D8]"
+            >
+              {showEnglish ? `Original (${lang})` : "View English"}
+            </button>
+          )}
+        </div>
         <p className="mt-1 text-xs text-[#60738F] leading-relaxed">{question.explanation}</p>
       </div>
 
@@ -67,11 +83,10 @@ export const QuestionCard = React.memo(function QuestionCard({ question, onSubmi
               key={opt}
               type="button"
               onClick={() => setAnswer(opt)}
-              className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${
-                answer === opt
-                  ? "border-[#06C8D8] bg-[#E6FAFC] text-[#087E98]"
-                  : "border-[#DCEAF5] bg-[#F8FBFF] text-[#60738F] hover:border-[#06C8D8] hover:text-[#102449]"
-              }`}
+              className={`rounded-lg border px-2.5 py-1 text-xs font-medium transition ${answer === opt
+                ? "border-[#06C8D8] bg-[#E6FAFC] text-[#087E98]"
+                : "border-[#DCEAF5] bg-[#F8FBFF] text-[#60738F] hover:border-[#06C8D8] hover:text-[#102449]"
+                }`}
             >
               {opt}
             </button>

@@ -56,24 +56,25 @@ class PreprocessingService:
             if idx != -1:
                 return True, {"start": idx, "end": idx + len(needle)}
 
-        # Token overlap check for minor punctuation/whitespace differences
-        needle_norm = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", needle.lower())).strip()
+        # Token overlap check for minor punctuation/whitespace differences (preserve Indic matras/combining marks)
+        punct_re = r"[^\w\s\u0900-\u097F\u0B80-\u0BFF\u0C00-\u0C7F]"
+        needle_norm = re.sub(r"\s+", " ", re.sub(punct_re, " ", needle.lower())).strip()
         if not needle_norm:
             return False, None
 
         for sent in self.split_sentences(raw_text):
-            sent_norm = re.sub(r"\s+", " ", re.sub(r"[^\w\s]", " ", sent.text.lower())).strip()
+            sent_norm = re.sub(r"\s+", " ", re.sub(punct_re, " ", sent.text.lower())).strip()
             if needle_norm in sent_norm or (len(sent_norm) >= 6 and sent_norm in needle_norm):
                 return True, {"start": sent.start, "end": sent.end}
 
         # Word-overlap fallback (>= 75% of evidence content words present in a single sentence)
-        needle_words = {w for w in needle_norm.split() if len(w) > 2}
+        needle_words = {w for w in needle_norm.split() if len(w) >= 2}
         if len(needle_words) >= 2:
             for sent in self.split_sentences(raw_text):
                 sent_words = {
                     w
-                    for w in re.sub(r"[^\w\s]", " ", sent.text.lower()).split()
-                    if len(w) > 2
+                    for w in re.sub(punct_re, " ", sent.text.lower()).split()
+                    if len(w) >= 2
                 }
                 if len(needle_words & sent_words) / len(needle_words) >= 0.75:
                     return True, {"start": sent.start, "end": sent.end}

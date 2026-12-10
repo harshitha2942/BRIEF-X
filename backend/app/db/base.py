@@ -220,3 +220,168 @@ class DatabaseRepository(ABC):
     @abstractmethod
     def get_latest_proposal_version(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
         pass
+
+    # --- Client Collaboration Portal ---
+    @abstractmethod
+    def create_share_link(
+        self,
+        project_id: str,
+        user_id: str,
+        token_hash: str,
+        token_prefix: str,
+        client_name: str,
+        expires_at: str,
+        client_email: Optional[str] = None,
+        client_phone: Optional[str] = None,
+        preferred_language: str = "en",
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def list_share_links_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def get_share_link_by_id(self, link_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def get_share_link_by_token_hash(self, token_hash: str) -> Optional[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def update_share_link(self, link_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def create_client_response(
+        self,
+        project_id: str,
+        user_id: str,
+        share_link_id: Optional[str],
+        question_id: Optional[str],
+        requirement_id: Optional[str],
+        client_name: str,
+        response_text: str,
+        response_language: str = "en",
+        additional_notes: Optional[str] = None,
+        revalidation_summary: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def list_client_responses_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def update_client_response(
+        self, response_id: str, user_id: str, fields: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def create_client_approval(
+        self,
+        project_id: str,
+        user_id: str,
+        share_link_id: Optional[str],
+        artifact_type: str,
+        artifact_version_id: Optional[str],
+        version_number: Optional[int],
+        decision: str,
+        client_name: str,
+        comment: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def list_client_approvals_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        pass
+
+    # --- Requirement Versions, Reviewer Comments & Impact Records ---
+    @abstractmethod
+    def create_requirement_version(
+        self,
+        project_id: str,
+        user_id: str,
+        trigger_event: str,
+        requirements_snapshot: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def list_requirement_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def create_reviewer_comment(
+        self,
+        project_id: str,
+        requirement_id: str,
+        user_id: str,
+        author_name: str,
+        comment_text: str,
+        source_quote: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def list_reviewer_comments_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def update_reviewer_comment(
+        self, comment_id: str, user_id: str, fields: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def create_change_impact_record(
+        self,
+        project_id: str,
+        user_id: str,
+        from_version: Optional[int],
+        to_version: Optional[int],
+        baseline_request_text: str,
+        updated_request_text: str,
+        summary: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def list_change_impact_records_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        pass
+
+    # --- Notifications & Communication Logs ---
+    @abstractmethod
+    def get_notification_preferences(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        pass
+
+    @abstractmethod
+    def upsert_notification_preferences(
+        self, project_id: str, user_id: str, fields: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def create_communication_log(
+        self,
+        project_id: str,
+        user_id: str,
+        channel: str,
+        event_type: str,
+        recipient: str,
+        subject: Optional[str],
+        message_body: str,
+        portal_url: Optional[str],
+        status: str,
+        provider_message_id: Optional[str] = None,
+        dedup_key: Optional[str] = None,
+        retry_count: int = 0,
+        error_message: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        pass
+
+    @abstractmethod
+    def list_communication_logs_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        pass

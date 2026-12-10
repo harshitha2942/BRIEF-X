@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     port: int = 8000
     cors_origins: str = "http://localhost:3000,http://127.0.0.1:3000"
     cors_origin_regex: str = ""
+    frontend_base_url: str = "http://localhost:3000"
 
     jwt_secret: str = Field(
         default="briefready-dev-secret-change-in-production",
@@ -53,10 +54,42 @@ class Settings(BaseSettings):
     duplicate_similarity_threshold: float = 0.84
     max_upload_size_bytes: int = 5 * 1024 * 1024  # 5 MB
     max_request_chars: int = 50_000
+    supported_languages: str = "en,ta,te,hi"
+    portal_rate_limit_per_minute: int = 60
+
+    # Email Communication Settings (Resend API or SMTP)
+    resend_api_key: str = ""
+    resend_from_email: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_username: str = ""
+    smtp_password: str = ""
+    smtp_from_email: str = ""
+    smtp_use_tls: bool = True
+
+    # WhatsApp Business Cloud API Settings
+    whatsapp_access_token: str = ""
+    whatsapp_phone_number_id: str = ""
+    whatsapp_verify_token: str = ""
+    whatsapp_app_secret: str = ""
+    whatsapp_template_name: str = "briefready_project_update"
+    whatsapp_template_language: str = "en"
 
     @property
     def cors_origin_list(self) -> List[str]:
         return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def supported_language_list(self) -> List[str]:
+        return [lang.strip().lower() for lang in self.supported_languages.split(",") if lang.strip()]
+
+    @property
+    def email_configured(self) -> bool:
+        return bool(self.resend_api_key.strip() or (self.smtp_host.strip() and self.smtp_from_email.strip()))
+
+    @property
+    def whatsapp_configured(self) -> bool:
+        return bool(self.whatsapp_access_token.strip() and self.whatsapp_phone_number_id.strip())
 
     @property
     def active_storage_backend(self) -> Literal["supabase", "sqlite"]:

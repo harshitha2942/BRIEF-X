@@ -67,6 +67,14 @@ def validate_project(
             "completeness_breakdown": result.completeness.model_dump(),
         },
     )
+    if result.updated_requirements_count > 0:
+        refreshed_reqs = repo.list_requirements_for_project(project_id, current_user["id"])
+        repo.create_requirement_version(
+            project_id=project_id,
+            user_id=current_user["id"],
+            trigger_event="VALIDATION_RUN",
+            requirements_snapshot=refreshed_reqs,
+        )
     repo.create_audit_log(
         user_id=current_user["id"],
         project_id=project_id,

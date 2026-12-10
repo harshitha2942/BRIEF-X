@@ -31,6 +31,7 @@ class ValidationService:
         project: Dict[str, Any],
         requirements: List[Dict[str, Any]],
         questions: List[Dict[str, Any]],
+        from_client_portal: bool = False,
     ) -> Tuple[List[Dict[str, Any]], List[Dict[str, Any]], ValidationResultOut]:
         """
         Runs deterministic checks across requirements and clarification answers.
@@ -71,6 +72,9 @@ class ValidationService:
             if linked_answers and r["status"] in ("MISSING", "AMBIGUOUS", "CONFLICTING"):
                 answer_texts = [a["user_answer"].strip() for a in linked_answers if a.get("user_answer")]
                 if answer_texts:
+                    # Preserve original client evidence text before linking clarification evidence
+                    if not r.get("original_text") and r.get("source_evidence"):
+                        r["original_text"] = r["source_evidence"]
                     clarification_evidence = "Client Clarification: " + " | ".join(answer_texts)
                     r["source_evidence"] = clarification_evidence
                     r["description"] = f"{r['description']} [Clarified: {'; '.join(answer_texts)}]"
@@ -80,7 +84,13 @@ class ValidationService:
                         f"Confirmed via client clarification response ({len(answer_texts)} answer(s))."
                     )
                     r["confidence_score"] = max(float(r["confidence_score"]), 0.90)
-                    r["needs_human_review"] = False
+                    if from_client_portal:
+                        r["needs_human_review"] = True
+                        r["human_review_status"] = "NEEDS_REVIEW"
+                        if "CLIENT_CLARIFIED_NEEDS_REVIEW" not in flags:
+                            flags.append("CLIENT_CLARIFIED_NEEDS_REVIEW")
+                    else:
+                        r["needs_human_review"] = False
                     if "DOWNGRADED_UNVERIFIED_EVIDENCE" in flags:
                         flags.remove("DOWNGRADED_UNVERIFIED_EVIDENCE")
                     for a in linked_answers:

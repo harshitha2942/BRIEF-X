@@ -1,3 +1,4 @@
+import threading
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
@@ -12,6 +13,10 @@ _PROJECT_COLS = (
     "id, user_id, title, raw_request, normalized_request, status, "
     "completeness_score, completeness_breakdown, last_error, created_at, updated_at"
 )
+_PROJECT_COLS_R3 = (
+    _PROJECT_COLS
+    + ", detected_language, language_confidence, preferred_client_language, language_metadata"
+)
 _DOC_COLS = "id, project_id, user_id, filename, file_type, file_size_bytes, extracted_text, created_at"
 _REQ_COLS = (
     "id, project_id, user_id, code, title, description, category, status, "
@@ -19,11 +24,32 @@ _REQ_COLS = (
     "classification_reason, suggested_clarification, is_inferred, needs_human_review, "
     "validation_flags, depends_on, conflict_with, created_at, updated_at"
 )
+_REQ_COLS_R3 = (
+    _REQ_COLS
+    + ", original_text, original_language, language_confidence, english_interpretation"
+)
 _QUESTION_COLS = (
     "id, project_id, user_id, requirement_id, related_requirement_code, "
     "question_text, priority, impact_dimensions, explanation, suggested_options, "
     "user_answer, status, created_at, updated_at"
 )
+_QUESTION_COLS_R3 = _QUESTION_COLS + ", preferred_language, question_text_en"
+
+_INTERNAL_SNAPSHOT_EVENTS = {
+    "PROJECT_SCOPE_SNAPSHOT",
+    "PROJECT_PROPOSAL_SNAPSHOT",
+    "ROUND3_SHARE_LINK_SNAPSHOT",
+    "ROUND3_CLIENT_RESPONSE_SNAPSHOT",
+    "ROUND3_CLIENT_APPROVAL_SNAPSHOT",
+    "ROUND3_REQ_VERSION_SNAPSHOT",
+    "ROUND3_REVIEWER_COMMENT_SNAPSHOT",
+    "ROUND3_IMPACT_RECORD_SNAPSHOT",
+    "ROUND3_NOTIF_PREF_SNAPSHOT",
+    "ROUND3_COMM_LOG_SNAPSHOT",
+    "ROUND3_PROJ_META_SNAPSHOT",
+    "ROUND3_REQ_META_SNAPSHOT",
+    "ROUND3_Q_META_SNAPSHOT",
+}
 
 
 def _utc_now() -> str:
@@ -37,8 +63,17 @@ class SupabaseRepository(DatabaseRepository):
         self.supabase_url = supabase_url
         self.service_role_key = service_role_key
         self.anon_key = anon_key
-        opts = ClientOptions(auto_refresh_token=False, persist_session=False)
-        self.client: Client = create_client(supabase_url, service_role_key, options=opts)
+        self._tls = threading.local()
+
+    @property
+    def client(self) -> Client:
+        """Return a thread-local Supabase Client so concurrent worker threads never race on httpx sockets."""
+        cli = getattr(self._tls, "client", None)
+        if cli is None:
+            opts = ClientOptions(auto_refresh_token=False, persist_session=False)
+            cli = create_client(self.supabase_url, self.service_role_key, options=opts)
+            self._tls.client = cli
+        return cli
 
     def create_ephemeral_auth_client(self) -> Client:
         """Return a fresh stateless Supabase client for user auth calls so self.client never switches JWTs."""
@@ -182,29 +217,79 @@ class SupabaseRepository(DatabaseRepository):
         return agg
 
     def get_project_for_user(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        res = (
-            self.client.table("projects")
-            .select(_PROJECT_COLS)
-            .eq("id", project_id)
-            .eq("user_id", user_id)
-            .limit(1)
-            .execute()
-        )
-        return res.data[0] if res.data else None
+        fell_back = False
+        try:
+            res = (
+                self.client.table("projects")
+                .select(_PROJECT_COLS_R3)
+                .eq("id", project_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            fell_back = True
+            res = (
+                self.client.table("projects")
+                .select(_PROJECT_COLS)
+                .eq("id", project_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        if not res.data:
+            return None
+        row = res.data[0]
+        if fell_back:
+            metas = self._list_snapshot_items("ROUND3_PROJ_META_SNAPSHOT", project_id=project_id, user_id=user_id)
+            if metas:
+                for k, v in metas[0].items():
+                    row[k] = v
+        row.setdefault("detected_language", "en")
+        row.setdefault("language_confidence", 1.0)
+        row.setdefault("preferred_client_language", "en")
+        row.setdefault("language_metadata", {})
+        return row
 
     def update_project(
         self, project_id: str, user_id: str, fields: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
         updates = dict(fields)
         updates["updated_at"] = _utc_now()
-        res = (
-            self.client.table("projects")
-            .update(updates)
-            .eq("id", project_id)
-            .eq("user_id", user_id)
-            .execute()
-        )
-        return res.data[0] if res.data else None
+        r3_keys = ("detected_language", "language_confidence", "preferred_client_language", "language_metadata")
+        try:
+            res = (
+                self.client.table("projects")
+                .update(updates)
+                .eq("id", project_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            trimmed = {k: v for k, v in updates.items() if k not in r3_keys}
+            res = (
+                self.client.table("projects")
+                .update(trimmed)
+                .eq("id", project_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            r3_meta = {k: updates[k] for k in r3_keys if k in updates}
+            if r3_meta and res.data:
+                self.create_audit_log(
+                    user_id=user_id,
+                    project_id=project_id,
+                    event_type="ROUND3_PROJ_META_SNAPSHOT",
+                    summary=project_id,
+                    metadata=r3_meta,
+                )
+                return {**res.data[0], **r3_meta}
+            return res.data[0] if res.data else None
 
     def delete_project(self, project_id: str, user_id: str) -> bool:
         res = (
@@ -284,46 +369,127 @@ class SupabaseRepository(DatabaseRepository):
                     "validation_flags": req.get("validation_flags", []),
                     "depends_on": req.get("depends_on", []),
                     "conflict_with": req.get("conflict_with", []),
+                    "original_text": req.get("original_text"),
+                    "original_language": req.get("original_language", "en"),
+                    "language_confidence": float(req.get("language_confidence", 1.0)),
+                    "english_interpretation": req.get("english_interpretation"),
                     **({"embedding": req["embedding"]} if req.get("embedding") is not None else {}),
                 }
             )
-        res = self.client.table("requirements").insert(rows).execute()
-        return res.data or []
+        try:
+            res = self.client.table("requirements").insert(rows).execute()
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            r3_req_keys = {"original_text", "original_language", "language_confidence", "english_interpretation"}
+            trimmed_rows = [{k: v for k, v in r.items() if k not in r3_req_keys} for r in rows]
+            res = self.client.table("requirements").insert(trimmed_rows).execute()
+            meta_by_id = {
+                r["id"]: {k: r.get(k) for k in r3_req_keys}
+                for r in rows
+            }
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_REQ_META_SNAPSHOT",
+                summary=project_id,
+                metadata={"by_id": meta_by_id},
+            )
+            data = res.data or []
+            for row in data:
+                if row.get("id") in meta_by_id:
+                    row.update(meta_by_id[row["id"]])
+            return data
 
     def list_requirements_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        res = (
-            self.client.table("requirements")
-            .select(_REQ_COLS)
-            .eq("project_id", project_id)
-            .eq("user_id", user_id)
-            .order("code")
-            .execute()
-        )
-        return res.data or []
+        fell_back = False
+        try:
+            res = (
+                self.client.table("requirements")
+                .select(_REQ_COLS_R3)
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("code")
+                .execute()
+            )
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            fell_back = True
+            res = (
+                self.client.table("requirements")
+                .select(_REQ_COLS)
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("code")
+                .execute()
+            )
+        rows = res.data or []
+        if fell_back:
+            metas = self._list_snapshot_items("ROUND3_REQ_META_SNAPSHOT", project_id=project_id, user_id=user_id)
+            by_id = metas[0].get("by_id", {}) if metas else {}
+            for r in rows:
+                if r.get("id") in by_id:
+                    r.update(by_id[r["id"]])
+        for r in rows:
+            r.setdefault("original_language", "en")
+            r.setdefault("language_confidence", 1.0)
+        return rows
 
     def get_requirement_for_user(self, requirement_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        res = (
-            self.client.table("requirements")
-            .select(_REQ_COLS)
-            .eq("id", requirement_id)
-            .eq("user_id", user_id)
-            .limit(1)
-            .execute()
-        )
-        return res.data[0] if res.data else None
+        try:
+            res = (
+                self.client.table("requirements")
+                .select(_REQ_COLS_R3)
+                .eq("id", requirement_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            res = (
+                self.client.table("requirements")
+                .select(_REQ_COLS)
+                .eq("id", requirement_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        if not res.data:
+            return None
+        row = res.data[0]
+        row.setdefault("original_language", "en")
+        row.setdefault("language_confidence", 1.0)
+        return row
 
     def update_requirement(
         self, requirement_id: str, user_id: str, fields: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
         updates = dict(fields)
         updates["updated_at"] = _utc_now()
-        res = (
-            self.client.table("requirements")
-            .update(updates)
-            .eq("id", requirement_id)
-            .eq("user_id", user_id)
-            .execute()
-        )
+        try:
+            res = (
+                self.client.table("requirements")
+                .update(updates)
+                .eq("id", requirement_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            r3_req_keys = {"original_text", "original_language", "language_confidence", "english_interpretation"}
+            trimmed = {k: v for k, v in updates.items() if k not in r3_req_keys}
+            res = (
+                self.client.table("requirements")
+                .update(trimmed)
+                .eq("id", requirement_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
         return res.data[0] if res.data else None
 
     # --- Questions ---
@@ -354,32 +520,95 @@ class SupabaseRepository(DatabaseRepository):
                     "suggested_options": q.get("suggested_options", []),
                     "user_answer": q.get("user_answer"),
                     "status": q.get("status", "OPEN"),
+                    "preferred_language": q.get("preferred_language", "en"),
+                    "question_text_en": q.get("question_text_en"),
                 }
             )
-        res = self.client.table("questions").insert(rows).execute()
-        return res.data or []
+        try:
+            res = self.client.table("questions").insert(rows).execute()
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            trimmed = [{k: v for k, v in q.items() if k not in {"preferred_language", "question_text_en"}} for q in rows]
+            res = self.client.table("questions").insert(trimmed).execute()
+            meta_by_id = {
+                q["id"]: {"preferred_language": q.get("preferred_language", "en"), "question_text_en": q.get("question_text_en")}
+                for q in rows
+            }
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_Q_META_SNAPSHOT",
+                summary=project_id,
+                metadata={"by_id": meta_by_id},
+            )
+            data = res.data or []
+            for row in data:
+                if row.get("id") in meta_by_id:
+                    row.update(meta_by_id[row["id"]])
+            return data
 
     def list_questions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        res = (
-            self.client.table("questions")
-            .select(_QUESTION_COLS)
-            .eq("project_id", project_id)
-            .eq("user_id", user_id)
-            .order("created_at")
-            .execute()
-        )
-        return res.data or []
+        fell_back = False
+        try:
+            res = (
+                self.client.table("questions")
+                .select(_QUESTION_COLS_R3)
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at")
+                .execute()
+            )
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            fell_back = True
+            res = (
+                self.client.table("questions")
+                .select(_QUESTION_COLS)
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at")
+                .execute()
+            )
+        rows = res.data or []
+        if fell_back:
+            metas = self._list_snapshot_items("ROUND3_Q_META_SNAPSHOT", project_id=project_id, user_id=user_id)
+            by_id = metas[0].get("by_id", {}) if metas else {}
+            for q in rows:
+                if q.get("id") in by_id:
+                    q.update(by_id[q["id"]])
+        for q in rows:
+            q.setdefault("preferred_language", "en")
+        return rows
 
     def get_question_for_user(self, question_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        res = (
-            self.client.table("questions")
-            .select(_QUESTION_COLS)
-            .eq("id", question_id)
-            .eq("user_id", user_id)
-            .limit(1)
-            .execute()
-        )
-        return res.data[0] if res.data else None
+        try:
+            res = (
+                self.client.table("questions")
+                .select(_QUESTION_COLS_R3)
+                .eq("id", question_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        except Exception as exc:
+            if not self._is_missing_schema_error(exc):
+                raise
+            res = (
+                self.client.table("questions")
+                .select(_QUESTION_COLS)
+                .eq("id", question_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+        if not res.data:
+            return None
+        row = res.data[0]
+        row.setdefault("preferred_language", "en")
+        return row
 
     def update_question(
         self, question_id: str, user_id: str, fields: Dict[str, Any]
@@ -509,13 +738,24 @@ class SupabaseRepository(DatabaseRepository):
         return [
             row
             for row in (res.data or [])
-            if row.get("event_type") not in ("PROJECT_SCOPE_SNAPSHOT", "PROJECT_PROPOSAL_SNAPSHOT")
+            if row.get("event_type") not in _INTERNAL_SNAPSHOT_EVENTS
         ]
 
     @staticmethod
     def _is_missing_table_error(exc: Exception) -> bool:
         msg = str(exc)
-        return "PGRST205" in msg or "Could not find the table" in msg
+        return "PGRST205" in msg or "Could not find the table" in msg or "does not exist" in msg
+
+    @staticmethod
+    def _is_missing_schema_error(exc: Exception) -> bool:
+        msg = str(exc)
+        return (
+            "PGRST205" in msg
+            or "PGRST204" in msg
+            or "42703" in msg
+            or "Could not find the" in msg
+            or "does not exist" in msg
+        )
 
     # --- Project Scopes ---
     def create_scope_version(
@@ -684,3 +924,614 @@ class SupabaseRepository(DatabaseRepository):
                 raise
             versions = self.list_proposal_versions_for_project(project_id, user_id)
             return versions[0] if versions else None
+
+    # --- Internal Snapshot Fallback Helper ---
+    def _list_snapshot_items(
+        self, event_type: str, project_id: Optional[str] = None, user_id: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        q = self.client.table("audit_logs").select("metadata, created_at").eq("event_type", event_type)
+        if project_id:
+            q = q.eq("project_id", project_id)
+        if user_id:
+            q = q.eq("user_id", user_id)
+        res = q.order("created_at", desc=True).execute()
+        return [r["metadata"] for r in (res.data or []) if isinstance(r.get("metadata"), dict)]
+
+    # --- Client Collaboration Portal ---
+    def create_share_link(
+        self,
+        project_id: str,
+        user_id: str,
+        token_hash: str,
+        token_prefix: str,
+        client_name: str,
+        expires_at: str,
+        client_email: Optional[str] = None,
+        client_phone: Optional[str] = None,
+        preferred_language: str = "en",
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": str(uuid.uuid4()),
+            "project_id": project_id,
+            "user_id": user_id,
+            "token_hash": token_hash,
+            "token_prefix": token_prefix,
+            "client_name": client_name,
+            "client_email": client_email,
+            "client_phone": client_phone,
+            "preferred_language": preferred_language,
+            "expires_at": expires_at,
+            "revoked_at": None,
+            "last_accessed_at": None,
+            "access_count": 0,
+        }
+        try:
+            res = self.client.table("client_share_links").insert(payload).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            snap = {**payload, "created_at": _utc_now()}
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_SHARE_LINK_SNAPSHOT",
+                summary=token_hash,
+                metadata=snap,
+            )
+            return snap
+
+    def list_share_links_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("client_share_links")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            # Merge latest state by link id
+            items = self._list_snapshot_items("ROUND3_SHARE_LINK_SNAPSHOT", project_id=project_id, user_id=user_id)
+            by_id: Dict[str, Dict[str, Any]] = {}
+            for item in reversed(items):
+                if item.get("id"):
+                    by_id[item["id"]] = item
+            out = list(by_id.values())
+            out.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+            return out
+
+    def get_share_link_by_id(self, link_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("client_share_links")
+                .select("*")
+                .eq("id", link_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_SHARE_LINK_SNAPSHOT", user_id=user_id)
+            for item in items:
+                if item.get("id") == link_id:
+                    return item
+            return None
+
+    def get_share_link_by_token_hash(self, token_hash: str) -> Optional[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("client_share_links")
+                .select("*")
+                .eq("token_hash", token_hash)
+                .limit(1)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            res = (
+                self.client.table("audit_logs")
+                .select("metadata, created_at")
+                .eq("event_type", "ROUND3_SHARE_LINK_SNAPSHOT")
+                .eq("summary", token_hash)
+                .order("created_at", desc=True)
+                .limit(1)
+                .execute()
+            )
+            return res.data[0]["metadata"] if res.data else None
+
+    def update_share_link(self, link_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, Any]]:
+        try:
+            res = self.client.table("client_share_links").update(fields).eq("id", link_id).execute()
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_SHARE_LINK_SNAPSHOT")
+            for item in items:
+                if item.get("id") == link_id:
+                    updated = {**item, **fields}
+                    self.create_audit_log(
+                        user_id=updated["user_id"],
+                        project_id=updated["project_id"],
+                        event_type="ROUND3_SHARE_LINK_SNAPSHOT",
+                        summary=updated["token_hash"],
+                        metadata=updated,
+                    )
+                    return updated
+            return None
+
+    def create_client_response(
+        self,
+        project_id: str,
+        user_id: str,
+        share_link_id: Optional[str],
+        question_id: Optional[str],
+        requirement_id: Optional[str],
+        client_name: str,
+        response_text: str,
+        response_language: str = "en",
+        additional_notes: Optional[str] = None,
+        revalidation_summary: Optional[Dict[str, Any]] = None,
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": str(uuid.uuid4()),
+            "project_id": project_id,
+            "share_link_id": share_link_id,
+            "user_id": user_id,
+            "question_id": question_id,
+            "requirement_id": requirement_id,
+            "client_name": client_name,
+            "response_text": response_text,
+            "response_language": response_language,
+            "additional_notes": additional_notes,
+            "revalidation_summary": revalidation_summary or {},
+            "review_status": "PENDING_OWNER_REVIEW",
+        }
+        try:
+            res = self.client.table("client_responses").insert(payload).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            snap = {**payload, "created_at": _utc_now()}
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_CLIENT_RESPONSE_SNAPSHOT",
+                summary=payload["id"],
+                metadata=snap,
+            )
+            return snap
+
+    def list_client_responses_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("client_responses")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_CLIENT_RESPONSE_SNAPSHOT", project_id=project_id, user_id=user_id)
+            by_id: Dict[str, Dict[str, Any]] = {}
+            for item in reversed(items):
+                if item.get("id"):
+                    by_id[item["id"]] = item
+            out = list(by_id.values())
+            out.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+            return out
+
+    def update_client_response(
+        self, response_id: str, user_id: str, fields: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("client_responses")
+                .update(fields)
+                .eq("id", response_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_CLIENT_RESPONSE_SNAPSHOT", user_id=user_id)
+            for item in items:
+                if item.get("id") == response_id:
+                    updated = {**item, **fields}
+                    self.create_audit_log(
+                        user_id=user_id,
+                        project_id=updated["project_id"],
+                        event_type="ROUND3_CLIENT_RESPONSE_SNAPSHOT",
+                        summary=response_id,
+                        metadata=updated,
+                    )
+                    return updated
+            return None
+
+    def create_client_approval(
+        self,
+        project_id: str,
+        user_id: str,
+        share_link_id: Optional[str],
+        artifact_type: str,
+        artifact_version_id: Optional[str],
+        version_number: Optional[int],
+        decision: str,
+        client_name: str,
+        comment: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": str(uuid.uuid4()),
+            "project_id": project_id,
+            "share_link_id": share_link_id,
+            "user_id": user_id,
+            "artifact_type": artifact_type,
+            "artifact_version_id": artifact_version_id,
+            "version_number": version_number,
+            "decision": decision,
+            "client_name": client_name,
+            "comment": comment,
+        }
+        try:
+            res = self.client.table("client_approvals").insert(payload).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            snap = {**payload, "created_at": _utc_now()}
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_CLIENT_APPROVAL_SNAPSHOT",
+                summary=f"{artifact_type}:{decision}",
+                metadata=snap,
+            )
+            return snap
+
+    def list_client_approvals_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("client_approvals")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            return self._list_snapshot_items("ROUND3_CLIENT_APPROVAL_SNAPSHOT", project_id=project_id, user_id=user_id)
+
+    # --- Requirement Versions, Reviewer Comments & Impact Records ---
+    def create_requirement_version(
+        self,
+        project_id: str,
+        user_id: str,
+        trigger_event: str,
+        requirements_snapshot: List[Dict[str, Any]],
+    ) -> Dict[str, Any]:
+        existing = self.list_requirement_versions_for_project(project_id, user_id)
+        next_v = (max(int(v.get("version_number", 0)) for v in existing) + 1) if existing else 1
+        payload = {
+            "id": str(uuid.uuid4()),
+            "project_id": project_id,
+            "user_id": user_id,
+            "version_number": next_v,
+            "trigger_event": trigger_event,
+            "requirements_snapshot": requirements_snapshot,
+        }
+        try:
+            res = self.client.table("requirement_versions").insert(payload).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            snap = {**payload, "created_at": _utc_now()}
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_REQ_VERSION_SNAPSHOT",
+                summary=f"v{next_v}",
+                metadata=snap,
+            )
+            return snap
+
+    def list_requirement_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("requirement_versions")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("version_number", desc=True)
+                .execute()
+            )
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_REQ_VERSION_SNAPSHOT", project_id=project_id, user_id=user_id)
+            items.sort(key=lambda x: int(x.get("version_number", 0)), reverse=True)
+            return items
+
+    def create_reviewer_comment(
+        self,
+        project_id: str,
+        requirement_id: str,
+        user_id: str,
+        author_name: str,
+        comment_text: str,
+        source_quote: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": str(uuid.uuid4()),
+            "project_id": project_id,
+            "requirement_id": requirement_id,
+            "user_id": user_id,
+            "author_name": author_name,
+            "comment_text": comment_text,
+            "source_quote": source_quote,
+            "status": "OPEN",
+            "resolved_at": None,
+        }
+        try:
+            res = self.client.table("reviewer_comments").insert(payload).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            snap = {**payload, "created_at": _utc_now()}
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_REVIEWER_COMMENT_SNAPSHOT",
+                summary=payload["id"],
+                metadata=snap,
+            )
+            return snap
+
+    def list_reviewer_comments_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("reviewer_comments")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_REVIEWER_COMMENT_SNAPSHOT", project_id=project_id, user_id=user_id)
+            by_id: Dict[str, Dict[str, Any]] = {}
+            for item in reversed(items):
+                if item.get("id"):
+                    by_id[item["id"]] = item
+            out = list(by_id.values())
+            out.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
+            return out
+
+    def update_reviewer_comment(
+        self, comment_id: str, user_id: str, fields: Dict[str, Any]
+    ) -> Optional[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("reviewer_comments")
+                .update(fields)
+                .eq("id", comment_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_REVIEWER_COMMENT_SNAPSHOT", user_id=user_id)
+            for item in items:
+                if item.get("id") == comment_id:
+                    updated = {**item, **fields}
+                    self.create_audit_log(
+                        user_id=user_id,
+                        project_id=updated["project_id"],
+                        event_type="ROUND3_REVIEWER_COMMENT_SNAPSHOT",
+                        summary=comment_id,
+                        metadata=updated,
+                    )
+                    return updated
+            return None
+
+    def create_change_impact_record(
+        self,
+        project_id: str,
+        user_id: str,
+        from_version: Optional[int],
+        to_version: Optional[int],
+        baseline_request_text: str,
+        updated_request_text: str,
+        summary: Dict[str, Any],
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": str(uuid.uuid4()),
+            "project_id": project_id,
+            "user_id": user_id,
+            "from_version": from_version,
+            "to_version": to_version,
+            "baseline_request_text": baseline_request_text,
+            "updated_request_text": updated_request_text,
+            "summary": summary,
+        }
+        try:
+            res = self.client.table("change_impact_records").insert(payload).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            snap = {**payload, "created_at": _utc_now()}
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_IMPACT_RECORD_SNAPSHOT",
+                summary=payload["id"],
+                metadata=snap,
+            )
+            return snap
+
+    def list_change_impact_records_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("change_impact_records")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            return self._list_snapshot_items("ROUND3_IMPACT_RECORD_SNAPSHOT", project_id=project_id, user_id=user_id)
+
+    # --- Notifications & Communication Logs ---
+    def get_notification_preferences(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("notification_preferences")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .limit(1)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            items = self._list_snapshot_items("ROUND3_NOTIF_PREF_SNAPSHOT", project_id=project_id, user_id=user_id)
+            return items[0] if items else None
+
+    def upsert_notification_preferences(
+        self, project_id: str, user_id: str, fields: Dict[str, Any]
+    ) -> Dict[str, Any]:
+        existing = self.get_notification_preferences(project_id, user_id)
+        merged = {
+            "id": existing["id"] if existing and existing.get("id") else str(uuid.uuid4()),
+            "project_id": project_id,
+            "user_id": user_id,
+            "client_email": fields.get("client_email", existing.get("client_email") if existing else None),
+            "client_whatsapp": fields.get("client_whatsapp", existing.get("client_whatsapp") if existing else None),
+            "email_enabled": bool(fields.get("email_enabled", existing.get("email_enabled") if existing else True)),
+            "whatsapp_enabled": bool(fields.get("whatsapp_enabled", existing.get("whatsapp_enabled") if existing else False)),
+            "whatsapp_consent": bool(fields.get("whatsapp_consent", existing.get("whatsapp_consent") if existing else False)),
+            "reminder_hours": int(fields.get("reminder_hours", existing.get("reminder_hours") if existing else 24)),
+            "last_reminded_at": fields.get("last_reminded_at", existing.get("last_reminded_at") if existing else None),
+            "updated_at": _utc_now(),
+        }
+        try:
+            if existing:
+                res = (
+                    self.client.table("notification_preferences")
+                    .update(merged)
+                    .eq("project_id", project_id)
+                    .eq("user_id", user_id)
+                    .execute()
+                )
+            else:
+                res = self.client.table("notification_preferences").insert(merged).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_NOTIF_PREF_SNAPSHOT",
+                summary=project_id,
+                metadata=merged,
+            )
+            return merged
+
+    def create_communication_log(
+        self,
+        project_id: str,
+        user_id: str,
+        channel: str,
+        event_type: str,
+        recipient: str,
+        subject: Optional[str],
+        message_body: str,
+        portal_url: Optional[str],
+        status: str,
+        provider_message_id: Optional[str] = None,
+        dedup_key: Optional[str] = None,
+        retry_count: int = 0,
+        error_message: Optional[str] = None,
+    ) -> Dict[str, Any]:
+        payload = {
+            "id": str(uuid.uuid4()),
+            "project_id": project_id,
+            "user_id": user_id,
+            "channel": channel,
+            "event_type": event_type,
+            "recipient": recipient,
+            "subject": subject,
+            "message_body": message_body,
+            "portal_url": portal_url,
+            "status": status,
+            "provider_message_id": provider_message_id,
+            "dedup_key": dedup_key,
+            "retry_count": retry_count,
+            "error_message": error_message,
+        }
+        try:
+            res = self.client.table("communication_logs").insert(payload).execute()
+            return res.data[0]
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            snap = {**payload, "created_at": _utc_now()}
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_COMM_LOG_SNAPSHOT",
+                summary=payload["id"],
+                metadata=snap,
+            )
+            return snap
+
+    def list_communication_logs_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        try:
+            res = (
+                self.client.table("communication_logs")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            return self._list_snapshot_items("ROUND3_COMM_LOG_SNAPSHOT", project_id=project_id, user_id=user_id)

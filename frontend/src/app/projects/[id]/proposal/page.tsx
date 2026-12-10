@@ -32,21 +32,21 @@ const LIST_SECTIONS: Array<{
   label: string;
   hint: string;
 }> = [
-  { key: "project_objectives", label: "5. Project Objectives", hint: "Key business goals" },
-  { key: "approved_project_scope", label: "6. Approved Project Scope", hint: "Verified scope baseline" },
-  { key: "included_features", label: "7. Included Features", hint: "Client-approved features" },
-  { key: "excluded_features", label: "8. Excluded Features", hint: "Explicit exclusions & out-of-scope items" },
-  {
-    key: "optional_features",
-    label: "9. Optional Features (Separate Approval Required)",
-    hint: "Marked optional; not included in base commitment",
-  },
-  { key: "deliverables", label: "10. Deliverables", hint: "Tangible deliverables" },
-  { key: "client_responsibilities", label: "11. Client Responsibilities", hint: "Client obligations" },
-  { key: "developer_responsibilities", label: "12. Developer Responsibilities", hint: "Engineering & delivery obligations" },
-  { key: "timeline_and_milestones", label: "13. Timeline & Milestones", hint: "'To be confirmed' unless explicitly supplied" },
-  { key: "terms_and_conditions", label: "14. Terms & Conditions", hint: "Scope change and commercial terms" },
-];
+    { key: "project_objectives", label: "5. Project Objectives", hint: "Key business goals" },
+    { key: "approved_project_scope", label: "6. Approved Project Scope", hint: "Verified scope baseline" },
+    { key: "included_features", label: "7. Included Features", hint: "Client-approved features" },
+    { key: "excluded_features", label: "8. Excluded Features", hint: "Explicit exclusions & out-of-scope items" },
+    {
+      key: "optional_features",
+      label: "9. Optional Features (Separate Approval Required)",
+      hint: "Marked optional; not included in base commitment",
+    },
+    { key: "deliverables", label: "10. Deliverables", hint: "Tangible deliverables" },
+    { key: "client_responsibilities", label: "11. Client Responsibilities", hint: "Client obligations" },
+    { key: "developer_responsibilities", label: "12. Developer Responsibilities", hint: "Engineering & delivery obligations" },
+    { key: "timeline_and_milestones", label: "13. Timeline & Milestones", hint: "'To be confirmed' unless explicitly supplied" },
+    { key: "terms_and_conditions", label: "14. Terms & Conditions", hint: "Scope change and commercial terms" },
+  ];
 
 export default function ProjectProposalPage() {
   const params = useParams<{ id: string }>();
@@ -166,6 +166,18 @@ export default function ProjectProposalPage() {
     }
   };
 
+  const handleExportDocx = async () => {
+    setExporting(true);
+    setError(null);
+    try {
+      await api.downloadProposalDocx(projectId, proposal?.version_number);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to export proposal DOCX.");
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const addListItem = (key: keyof ProposalContent) => {
     if (!content) return;
     const text = (newItemText[key] || "").trim();
@@ -224,7 +236,16 @@ export default function ProjectProposalPage() {
                   ) : (
                     <Download className="w-4 h-4" />
                   )}
-                  Export Proposal PDF
+                  Export PDF
+                </button>
+                <button
+                  type="button"
+                  disabled={exporting}
+                  onClick={handleExportDocx}
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8] disabled:opacity-50"
+                >
+                  <Download className="w-4 h-4 text-[#087E98]" />
+                  Export DOCX
                 </button>
               </>
             )}

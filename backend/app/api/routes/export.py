@@ -44,7 +44,12 @@ def export_pdf(
     if not project:
         raise NotFoundError("Project not found.")
     brief_version = _resolve_brief_version(repo, project_id, current_user["id"], version)
-    pdf_bytes = get_export_service().render_pdf(project, brief_version)
+    reqs = repo.list_requirements_for_project(project_id, current_user["id"])
+    qs = repo.list_questions_for_project(project_id, current_user["id"])
+    approvals = repo.list_client_approvals_for_project(project_id, current_user["id"])
+    pdf_bytes = get_export_service().render_pdf(
+        project, brief_version, requirements=reqs, questions=qs, approvals=approvals
+    )
     filename = f"briefready-{_safe_slug(project['title'])}-v{brief_version['version_number']}.pdf"
     repo.create_audit_log(
         user_id=current_user["id"],
@@ -70,7 +75,12 @@ def export_docx(
     if not project:
         raise NotFoundError("Project not found.")
     brief_version = _resolve_brief_version(repo, project_id, current_user["id"], version)
-    docx_bytes = get_export_service().render_docx(project, brief_version)
+    reqs = repo.list_requirements_for_project(project_id, current_user["id"])
+    qs = repo.list_questions_for_project(project_id, current_user["id"])
+    approvals = repo.list_client_approvals_for_project(project_id, current_user["id"])
+    docx_bytes = get_export_service().render_docx(
+        project, brief_version, requirements=reqs, questions=qs, approvals=approvals
+    )
     filename = f"briefready-{_safe_slug(project['title'])}-v{brief_version['version_number']}.docx"
     repo.create_audit_log(
         user_id=current_user["id"],

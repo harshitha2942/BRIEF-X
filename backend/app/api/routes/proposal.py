@@ -168,7 +168,8 @@ def export_proposal_pdf(
         if not prop_version:
             raise NotFoundError("No proposal version exists to export. Generate a proposal first.")
 
-    pdf_bytes = get_export_service().render_proposal_pdf(project, prop_version)
+    approvals = repo.list_client_approvals_for_project(project_id, current_user["id"])
+    pdf_bytes = get_export_service().render_proposal_pdf(project, prop_version, approvals=approvals)
     filename = f"briefready-proposal-{_safe_slug(project['title'])}-v{prop_version['version_number']}.pdf"
     repo.create_audit_log(
         user_id=current_user["id"],
@@ -179,5 +180,42 @@ def export_proposal_pdf(
     return Response(
         content=pdf_bytes,
         media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@router.get("/{project_id}/proposal/export/docx")
+def export_proposal_docx(
+    project_id: str,
+    version: Optional[int] = Query(default=None, ge=1),
+    current_user: dict = Depends(get_current_user),
+    repo: DatabaseRepository = Depends(get_repository),
+) -> Response:
+    project = repo.get_project_for_user(project_id, current_user["id"])
+    if not project:
+        raise NotFoundError("Project not found.")
+
+    if version is not None:
+        versions = repo.list_proposal_versions_for_project(project_id, current_user["id"])
+        prop_version = next((v for v in versions if v["version_number"] == version), None)
+        if not prop_version:
+            raise NotFoundError(f"Proposal version v{version} not found.")
+    else:
+        prop_version = repo.get_latest_proposal_version(project_id, current_user["id"])
+        if not prop_version:
+            raise NotFoundError("No proposal version exists to export. Generate a proposal first.")
+
+    approvals = repo.list_client_approvals_for_project(project_id, current_user["id"])
+    docx_bytes = get_export_service().render_proposal_docx(project, prop_version, approvals=approvals)
+    filename = f"briefready-proposal-{_safe_slug(project['title'])}-v{prop_version['version_number']}.docx"
+    repo.create_audit_log(
+        user_id=current_user["id"],
+        project_id=project_id,
+        event_type="PROPOSAL_EXPORTED_DOCX",
+        summary=f"Exported proposal v{prop_version['version_number']} as DOCX.",
+    )
+    return Response(
+        content=docx_bytes,
+        media_type="application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )

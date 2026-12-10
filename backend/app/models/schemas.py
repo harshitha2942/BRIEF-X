@@ -147,6 +147,10 @@ class ProjectOut(BaseModel):
     completeness_score: float = 0.0
     completeness_breakdown: Dict[str, Any] = Field(default_factory=dict)
     last_error: Optional[str] = None
+    detected_language: str = "en"
+    language_confidence: float = 1.0
+    preferred_client_language: str = "en"
+    language_metadata: Dict[str, Any] = Field(default_factory=dict)
     created_at: datetime
     updated_at: datetime
 
@@ -177,6 +181,10 @@ class RequirementOut(BaseModel):
     validation_flags: List[str] = Field(default_factory=list)
     depends_on: List[str] = Field(default_factory=list)
     conflict_with: List[str] = Field(default_factory=list)
+    original_text: Optional[str] = None
+    original_language: str = "en"
+    language_confidence: float = 1.0
+    english_interpretation: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -202,6 +210,8 @@ class QuestionOut(BaseModel):
     suggested_options: List[str] = Field(default_factory=list)
     user_answer: Optional[str] = None
     status: QuestionStatus = QuestionStatus.OPEN
+    preferred_language: str = "en"
+    question_text_en: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
@@ -335,11 +345,16 @@ class LLMExtractedRequirement(BaseModel):
     is_inferred: bool = False
     depends_on_codes: List[str] = Field(default_factory=list)
     conflict_with_codes: List[str] = Field(default_factory=list)
+    original_text: Optional[str] = Field(default=None, max_length=2000)
+    original_language: str = Field(default="en", max_length=16)
+    english_interpretation: Optional[str] = Field(default=None, max_length=2000)
 
 
 class LLMClarificationQuestion(BaseModel):
     related_requirement_code: Optional[str] = Field(default=None, max_length=32)
     question_text: str = Field(..., min_length=5, max_length=1000)
+    question_text_en: Optional[str] = Field(default=None, max_length=1000)
+    preferred_language: str = Field(default="en", max_length=16)
     priority: QuestionPriority
     impact_dimensions: List[str] = Field(default_factory=list)
     explanation: str = Field(..., min_length=3, max_length=1000)
@@ -348,6 +363,9 @@ class LLMClarificationQuestion(BaseModel):
 
 class LLMAnalysisPayload(BaseModel):
     normalized_text: str = Field(..., min_length=1)
+    detected_language: str = Field(default="en", max_length=16)
+    language_confidence: float = Field(default=1.0, ge=0.0, le=1.0)
+    is_mixed_language: bool = False
     requirements: List[LLMExtractedRequirement] = Field(..., min_length=1)
     questions: List[LLMClarificationQuestion] = Field(default_factory=list)
 
@@ -510,3 +528,318 @@ class LLMProposalPayload(BaseModel):
     timeline_and_milestones: List[str] = Field(default_factory=list)
     estimated_cost: str = "To be confirmed"
     terms_and_conditions: List[str] = Field(default_factory=list)
+
+
+# --- Round 3: Client Collaboration Portal ---
+class ShareLinkCreateRequest(BaseModel):
+    client_name: str = Field(default="", max_length=160)
+    client_email: Optional[str] = Field(default=None, max_length=255)
+    client_phone: Optional[str] = Field(default=None, max_length=40)
+    preferred_language: str = Field(default="en", max_length=16)
+    expires_in_hours: int = Field(default=72, ge=1, le=720)
+
+
+class ShareLinkOut(BaseModel):
+    id: str
+    project_id: str
+    token_prefix: str
+    client_name: str = ""
+    client_email: Optional[str] = None
+    client_phone: Optional[str] = None
+    preferred_language: str = "en"
+    expires_at: datetime
+    revoked_at: Optional[datetime] = None
+    last_accessed_at: Optional[datetime] = None
+    access_count: int = 0
+    is_active: bool = True
+    created_at: datetime
+
+
+class ShareLinkCreatedOut(ShareLinkOut):
+    share_token: str
+    portal_url: str
+
+
+class ClientResponseOut(BaseModel):
+    id: str
+    project_id: str
+    share_link_id: Optional[str] = None
+    question_id: Optional[str] = None
+    requirement_id: Optional[str] = None
+    client_name: str = ""
+    response_text: str
+    response_language: str = "en"
+    additional_notes: Optional[str] = None
+    revalidation_summary: Dict[str, Any] = Field(default_factory=dict)
+    review_status: str = "PENDING_OWNER_REVIEW"
+    created_at: datetime
+
+
+class ClientResponseReviewRequest(BaseModel):
+    review_status: str = Field(..., pattern="^(ACCEPTED|REJECTED)$")
+    decision_note: Optional[str] = Field(default=None, max_length=1000)
+
+
+class ClientApprovalOut(BaseModel):
+    id: str
+    project_id: str
+    share_link_id: Optional[str] = None
+    artifact_type: str
+    artifact_version_id: Optional[str] = None
+    version_number: Optional[int] = None
+    decision: str
+    client_name: str = ""
+    comment: Optional[str] = None
+    created_at: datetime
+
+
+class PortalClarificationAnswerItem(BaseModel):
+    question_id: str
+    answer: str = Field(..., min_length=1, max_length=4000)
+
+
+class PortalClarificationSubmitRequest(BaseModel):
+    client_name: str = Field(default="", max_length=160)
+    answers: List[PortalClarificationAnswerItem] = Field(default_factory=list)
+    additional_information: Optional[str] = Field(default=None, max_length=10000)
+    response_language: Optional[str] = Field(default=None, max_length=16)
+
+
+class PortalApprovalSubmitRequest(BaseModel):
+    artifact_type: str = Field(..., pattern="^(SCOPE|PROPOSAL)$")
+    decision: str = Field(..., pattern="^(APPROVED|REJECTED)$")
+    client_name: str = Field(default="", max_length=160)
+    comment: Optional[str] = Field(default=None, max_length=2000)
+
+
+class PortalRequirementPublicOut(BaseModel):
+    id: str
+    code: str
+    title: str
+    description: str
+    category: RequirementCategory
+    status: RequirementStatus
+    human_review_status: HumanReviewStatus
+    confidence_score: float
+    source_evidence: Optional[str] = None
+    original_text: Optional[str] = None
+    original_language: str = "en"
+    language_confidence: float = 1.0
+    english_interpretation: Optional[str] = None
+    suggested_clarification: Optional[str] = None
+    needs_human_review: bool = False
+
+
+class PortalQuestionPublicOut(BaseModel):
+    id: str
+    requirement_id: Optional[str] = None
+    related_requirement_code: Optional[str] = None
+    question_text: str
+    question_text_en: Optional[str] = None
+    preferred_language: str = "en"
+    priority: QuestionPriority
+    explanation: str
+    suggested_options: List[str] = Field(default_factory=list)
+    user_answer: Optional[str] = None
+    status: QuestionStatus
+
+
+class PublicPortalViewOut(BaseModel):
+    project_id: str
+    title: str
+    status: ProjectStatus
+    project_summary: str
+    detected_language: str = "en"
+    language_confidence: float = 1.0
+    preferred_client_language: str = "en"
+    client_name: str = ""
+    expires_at: datetime
+    completeness: CompletenessBreakdown
+    confirmed_requirements: List[PortalRequirementPublicOut] = Field(default_factory=list)
+    attention_requirements: List[PortalRequirementPublicOut] = Field(default_factory=list)
+    questions: List[PortalQuestionPublicOut] = Field(default_factory=list)
+    latest_scope: Optional[ScopeVersionOut] = None
+    latest_proposal: Optional[ProposalVersionOut] = None
+    recent_responses: List[ClientResponseOut] = Field(default_factory=list)
+    recent_approvals: List[ClientApprovalOut] = Field(default_factory=list)
+
+
+class PortalSubmitResultOut(BaseModel):
+    message: str
+    updated_requirements_count: int = 0
+    reanalysed_requirements_count: int = 0
+    completeness: CompletenessBreakdown
+    scope_impact_notes: List[str] = Field(default_factory=list)
+    proposal_impact_notes: List[str] = Field(default_factory=list)
+    requires_owner_review: bool = True
+    portal: PublicPortalViewOut
+
+
+# --- Round 3: Version Comparison & Reviewer Comments ---
+class RequirementVersionOut(BaseModel):
+    id: str
+    project_id: str
+    version_number: int
+    trigger_event: str
+    requirements_count: int = 0
+    requirements_snapshot: List[Dict[str, Any]] = Field(default_factory=list)
+    created_at: datetime
+
+
+class RequirementDiffItem(BaseModel):
+    code: str
+    change_type: str  # ADDED | REMOVED | MODIFIED | UNCHANGED
+    title: str
+    previous: Optional[Dict[str, Any]] = None
+    current: Optional[Dict[str, Any]] = None
+    changed_fields: List[str] = Field(default_factory=list)
+    resolved_ambiguity: bool = False
+    newly_introduced_conflict: bool = False
+    source_evidence: Optional[str] = None
+    source_span: Optional[Dict[str, int]] = None
+
+
+class SectionDiffItem(BaseModel):
+    section: str
+    change_type: str  # ADDED | REMOVED | MODIFIED | UNCHANGED
+    before_items: List[str] = Field(default_factory=list)
+    after_items: List[str] = Field(default_factory=list)
+    added_items: List[str] = Field(default_factory=list)
+    removed_items: List[str] = Field(default_factory=list)
+
+
+class VersionCompareOut(BaseModel):
+    project_id: str
+    requirement_versions: List[RequirementVersionOut] = Field(default_factory=list)
+    from_req_version: Optional[int] = None
+    to_req_version: Optional[int] = None
+    added_requirements: List[RequirementDiffItem] = Field(default_factory=list)
+    removed_requirements: List[RequirementDiffItem] = Field(default_factory=list)
+    modified_requirements: List[RequirementDiffItem] = Field(default_factory=list)
+    unchanged_requirements: List[RequirementDiffItem] = Field(default_factory=list)
+    resolved_ambiguities: List[RequirementDiffItem] = Field(default_factory=list)
+    newly_introduced_conflicts: List[RequirementDiffItem] = Field(default_factory=list)
+    brief_comparison: List[SectionDiffItem] = Field(default_factory=list)
+    scope_comparison: List[SectionDiffItem] = Field(default_factory=list)
+    proposal_comparison: List[SectionDiffItem] = Field(default_factory=list)
+
+
+class ReviewerCommentCreateRequest(BaseModel):
+    requirement_id: str
+    comment_text: str = Field(..., min_length=2, max_length=2000)
+    source_quote: Optional[str] = Field(default=None, max_length=1000)
+
+
+class ReviewerCommentUpdateRequest(BaseModel):
+    status: str = Field(..., pattern="^(OPEN|RESOLVED)$")
+
+
+class ReviewerCommentOut(BaseModel):
+    id: str
+    project_id: str
+    requirement_id: Optional[str] = None
+    author_name: str = ""
+    comment_text: str
+    source_quote: Optional[str] = None
+    status: str = "OPEN"
+    resolved_at: Optional[datetime] = None
+    created_at: datetime
+
+
+# --- Round 3: Requirement Change Impact Analysis ---
+class ChangeImpactAnalyzeRequest(BaseModel):
+    updated_request: str = Field(..., min_length=10, max_length=50000)
+    apply_to_project: bool = False
+
+
+class ChangeImpactItem(BaseModel):
+    code: str
+    title: str
+    change_type: str  # ADDED | REMOVED | MODIFIED | DEPENDENCY_RIPPLE
+    original_summary: Optional[str] = None
+    updated_summary: Optional[str] = None
+    affected_dependencies: List[str] = Field(default_factory=list)
+    affected_brief_sections: List[str] = Field(default_factory=list)
+    affected_scope_areas: List[str] = Field(default_factory=list)
+    affected_proposal_sections: List[str] = Field(default_factory=list)
+    workload_impact: str = "Requires human estimation"
+
+
+class ChangeImpactSummary(BaseModel):
+    overview: str
+    added_count: int = 0
+    modified_count: int = 0
+    removed_count: int = 0
+    dependency_ripple_count: int = 0
+    affected_brief_sections: List[str] = Field(default_factory=list)
+    affected_scope_areas: List[str] = Field(default_factory=list)
+    affected_proposal_sections: List[str] = Field(default_factory=list)
+    workload_estimate_note: str = "Requires human estimation"
+    client_approval_required: bool = True
+    human_review_required: bool = True
+    items: List[ChangeImpactItem] = Field(default_factory=list)
+
+
+class ChangeImpactRecordOut(BaseModel):
+    id: str
+    project_id: str
+    from_version: Optional[int] = None
+    to_version: Optional[int] = None
+    baseline_request_text: str
+    updated_request_text: str
+    summary: ChangeImpactSummary
+    created_at: datetime
+
+
+# --- Round 3: Email, WhatsApp & Notification Management ---
+class NotificationPreferenceUpdateRequest(BaseModel):
+    client_email: Optional[str] = Field(default=None, max_length=255)
+    client_whatsapp: Optional[str] = Field(default=None, max_length=40)
+    email_enabled: bool = True
+    whatsapp_enabled: bool = False
+    whatsapp_consent: bool = False
+    reminder_hours: int = Field(default=24, ge=1, le=720)
+
+
+class NotificationPreferenceOut(BaseModel):
+    project_id: str
+    client_email: Optional[str] = None
+    client_whatsapp: Optional[str] = None
+    email_enabled: bool = True
+    whatsapp_enabled: bool = False
+    whatsapp_consent: bool = False
+    reminder_hours: int = 24
+    last_reminded_at: Optional[datetime] = None
+    email_provider_configured: bool = False
+    whatsapp_provider_configured: bool = False
+
+
+class NotificationSendRequest(BaseModel):
+    event_type: str = Field(
+        default="CLARIFICATION_REQUEST",
+        pattern="^(CLARIFICATION_REQUEST|SCOPE_APPROVAL_REQUEST|PROPOSAL_APPROVAL_REQUEST|PROJECT_UPDATE|PENDING_APPROVAL_REMINDER|LINK_EXPIRY_NOTICE)$",
+    )
+    channels: List[str] = Field(default_factory=lambda: ["EMAIL"])
+    custom_message: Optional[str] = Field(default=None, max_length=2000)
+
+
+class CommunicationLogOut(BaseModel):
+    id: str
+    project_id: str
+    channel: str
+    event_type: str
+    recipient: str = ""
+    subject: Optional[str] = None
+    message_body: str
+    portal_url: Optional[str] = None
+    status: str
+    provider_message_id: Optional[str] = None
+    retry_count: int = 0
+    error_message: Optional[str] = None
+    created_at: datetime
+
+
+class NotificationDispatchSummaryOut(BaseModel):
+    email_provider_configured: bool
+    whatsapp_provider_configured: bool
+    logs: List[CommunicationLogOut] = Field(default_factory=list)

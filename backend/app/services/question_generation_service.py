@@ -21,6 +21,7 @@ class QuestionGenerationService:
         self,
         llm_questions: List[LLMClarificationQuestion],
         persisted_requirements: List[Dict[str, Any]],
+        preferred_language: str = "en",
     ) -> List[Dict[str, Any]]:
         req_by_code = {r["code"]: r for r in persisted_requirements}
         candidates: List[Dict[str, Any]] = []
@@ -28,11 +29,14 @@ class QuestionGenerationService:
         for q in llm_questions:
             code = q.related_requirement_code.strip().upper() if q.related_requirement_code else None
             linked = req_by_code.get(code) if code else None
+            q_lang = (q.preferred_language or preferred_language or "en").strip().lower()
             candidates.append(
                 {
                     "requirement_id": linked["id"] if linked else None,
                     "related_requirement_code": code,
                     "question_text": q.question_text.strip(),
+                    "question_text_en": (q.question_text_en.strip() if q.question_text_en else q.question_text.strip()),
+                    "preferred_language": q_lang,
                     "priority": q.priority.value,
                     "impact_dimensions": q.impact_dimensions or ["scope"],
                     "explanation": q.explanation.strip(),
@@ -57,6 +61,8 @@ class QuestionGenerationService:
                         "requirement_id": req["id"],
                         "related_requirement_code": req["code"],
                         "question_text": question_text,
+                        "question_text_en": question_text,
+                        "preferred_language": req.get("original_language") or preferred_language or "en",
                         "priority": priority,
                         "impact_dimensions": ["scope", "delivery"],
                         "explanation": req.get("classification_reason")

@@ -7,9 +7,12 @@ from app.api.routes import (
     auth,
     brief,
     clarifications,
+    collaboration_extras,
     export,
     health,
     history,
+    notifications,
+    portal,
     projects,
     proposal,
     requirements,
@@ -63,6 +66,9 @@ def create_app() -> FastAPI:
     app.include_router(proposal.router)
     app.include_router(export.router)
     app.include_router(history.router)
+    app.include_router(portal.router)
+    app.include_router(collaboration_extras.router)
+    app.include_router(notifications.router)
 
     return app
 

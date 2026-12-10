@@ -77,7 +77,7 @@ def update_requirement(
         note=payload.decision_note,
     )
 
-    # Recompute completeness score deterministically
+    # Recompute completeness score deterministically and snapshot requirement version
     project = repo.get_project_for_user(existing["project_id"], current_user["id"])
     if project:
         all_reqs = repo.list_requirements_for_project(project["id"], current_user["id"])
@@ -90,6 +90,12 @@ def update_requirement(
                 "completeness_score": completeness.score,
                 "completeness_breakdown": completeness.model_dump(),
             },
+        )
+        repo.create_requirement_version(
+            project_id=project["id"],
+            user_id=current_user["id"],
+            trigger_event="HUMAN_EDIT",
+            requirements_snapshot=all_reqs,
         )
 
     repo.create_audit_log(

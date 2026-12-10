@@ -4,11 +4,13 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
+  Bell,
   Briefcase,
   ChevronDown,
   FilePlus2,
   FileText,
   FolderKanban,
+  GitCompare,
   History,
   Layers,
   LayoutDashboard,
@@ -19,6 +21,7 @@ import {
   Plus,
   SearchCheck,
   Settings,
+  Share2,
   Sparkles,
   User as UserIcon,
   X,
@@ -237,6 +240,9 @@ export function AppShell({ children, projectId, projectTitle }: AppShellProps) {
         { href: `/projects/${projectId}/brief`, label: "Project Brief", icon: FileText },
         { href: `/projects/${projectId}/scope`, label: "Scope Generator", icon: Layers },
         { href: `/projects/${projectId}/proposal`, label: "Proposal Generator", icon: Briefcase },
+        { href: `/projects/${projectId}/collaboration`, label: "Client Portal", icon: Share2 },
+        { href: `/projects/${projectId}/compare`, label: "Compare & Impact", icon: GitCompare },
+        { href: `/projects/${projectId}/notifications`, label: "Notifications", icon: Bell },
         { href: `/projects/${projectId}/history`, label: "Version History", icon: History },
       ]
     : [];

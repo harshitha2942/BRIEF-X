@@ -3,18 +3,29 @@ import type {
   AuthResponse,
   BriefContent,
   BriefVersion,
+  ChangeImpactRecord,
+  ClientActivityData,
+  ClientResponseItem,
   DocumentPreview,
   HealthInfo,
+  NotificationDispatchSummary,
+  NotificationPreference,
+  PortalSubmitResult,
   ProjectHistory,
   ProjectSummary,
   ProposalContent,
   ProposalVersion,
+  PublicPortalView,
   Question,
   Requirement,
+  ReviewerCommentItem,
   ScopeContent,
   ScopeVersion,
+  ShareLink,
+  ShareLinkCreated,
   User,
   ValidationResult,
+  VersionCompareData,
 } from "@/types/briefready";
 
 const RAW_API_BASE =
@@ -415,5 +426,233 @@ export const api = {
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+  },
+
+  downloadProposalDocx: async (projectId: string, version?: number) => {
+    const token = getStoredToken();
+    const qs = version ? `?version=${version}` : "";
+    const res = await fetch(
+      buildApiUrl(`/api/projects/${projectId}/proposal/export/docx${qs}`),
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    );
+    if (!res.ok) {
+      throw new ApiError("Failed to export proposal DOCX.", res.status);
+    }
+    const blob = await res.blob();
+    const disposition = res.headers.get("Content-Disposition") || "";
+    const match = disposition.match(/filename="([^"]+)"/);
+    const filename = match?.[1] || "briefready-proposal.docx";
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = filename;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  },
+
+  // --- Client Collaboration Portal (Owner & Public) ---
+  createShareLink: async (
+    projectId: string,
+    payload: {
+      client_name?: string;
+      client_email?: string;
+      client_phone?: string;
+      preferred_language?: string;
+      expires_in_hours?: number;
+    }
+  ) => {
+    const res = await rawRequest<ShareLinkCreated>(`/api/projects/${projectId}/share-links`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  getClientActivity: (projectId: string) =>
+    cachedGet<ClientActivityData>(`/api/projects/${projectId}/client-activity`),
+
+  revokeShareLink: async (linkId: string) => {
+    const res = await rawRequest<ShareLink>(`/api/share-links/${linkId}/revoke`, {
+      method: "POST",
+    });
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  reviewClientResponse: async (
+    responseId: string,
+    payload: { review_status: "ACCEPTED" | "REJECTED"; decision_note?: string }
+  ) => {
+    const res = await rawRequest<ClientResponseItem>(`/api/client-responses/${responseId}/review`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  getPublicPortal: async (token: string): Promise<PublicPortalView> => {
+    const res = await fetch(buildApiUrl(`/api/portal/${encodeURIComponent(token)}`), {
+      method: "GET",
+    });
+    const text = await res.text();
+    const json = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      const msg = json?.error?.message || json?.detail || "Unable to open shared client portal.";
+      throw new ApiError(msg, res.status, json?.error?.code || "PORTAL_ERROR");
+    }
+    return json as PublicPortalView;
+  },
+
+  submitPortalClarifications: async (
+    token: string,
+    payload: {
+      client_name?: string;
+      answers: Array<{ question_id: string; answer: string }>;
+      additional_information?: string;
+      response_language?: string;
+    }
+  ): Promise<PortalSubmitResult> => {
+    const res = await fetch(buildApiUrl(`/api/portal/${encodeURIComponent(token)}/clarifications`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const text = await res.text();
+    const json = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      const msg = json?.error?.message || json?.detail || "Failed to submit client clarifications.";
+      throw new ApiError(msg, res.status, json?.error?.code || "PORTAL_ERROR");
+    }
+    return json as PortalSubmitResult;
+  },
+
+  submitPortalApproval: async (
+    token: string,
+    payload: {
+      artifact_type: "SCOPE" | "PROPOSAL";
+      decision: "APPROVED" | "REJECTED";
+      client_name?: string;
+      comment?: string;
+    }
+  ): Promise<PublicPortalView> => {
+    const res = await fetch(buildApiUrl(`/api/portal/${encodeURIComponent(token)}/approvals`), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const text = await res.text();
+    const json = text ? JSON.parse(text) : null;
+    if (!res.ok) {
+      const msg = json?.error?.message || json?.detail || "Failed to submit client approval decision.";
+      throw new ApiError(msg, res.status, json?.error?.code || "PORTAL_ERROR");
+    }
+    return json as PublicPortalView;
+  },
+
+  // --- Version Comparison, Reviewer Comments & Impact Analysis ---
+  compareVersions: (projectId: string, fromVer?: number, toVer?: number) => {
+    const params = new URLSearchParams();
+    if (fromVer) params.set("from_req_version", String(fromVer));
+    if (toVer) params.set("to_req_version", String(toVer));
+    const qs = params.toString() ? `?${params.toString()}` : "";
+    return cachedGet<VersionCompareData>(`/api/projects/${projectId}/compare${qs}`);
+  },
+
+  listComments: (projectId: string) =>
+    cachedGet<ReviewerCommentItem[]>(`/api/projects/${projectId}/comments`),
+
+  createComment: async (
+    projectId: string,
+    payload: { requirement_id: string; comment_text: string; source_quote?: string }
+  ) => {
+    const res = await rawRequest<ReviewerCommentItem>(`/api/projects/${projectId}/comments`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  updateComment: async (commentId: string, status: "OPEN" | "RESOLVED") => {
+    const res = await rawRequest<ReviewerCommentItem>(`/api/comments/${commentId}`, {
+      method: "PATCH",
+      body: JSON.stringify({ status }),
+    });
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  runImpactAnalysis: async (
+    projectId: string,
+    payload: { updated_request: string; apply_to_project?: boolean }
+  ) => {
+    const res = await rawRequest<ChangeImpactRecord>(`/api/projects/${projectId}/impact-analysis`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    });
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  listImpactRecords: (projectId: string) =>
+    cachedGet<ChangeImpactRecord[]>(`/api/projects/${projectId}/impact-analysis`),
+
+  // --- Email, WhatsApp & Notifications ---
+  getNotificationPrefs: (projectId: string) =>
+    cachedGet<NotificationPreference>(`/api/projects/${projectId}/notifications/preferences`),
+
+  updateNotificationPrefs: async (
+    projectId: string,
+    payload: {
+      client_email?: string;
+      client_whatsapp?: string;
+      email_enabled: boolean;
+      whatsapp_enabled: boolean;
+      whatsapp_consent: boolean;
+      reminder_hours: number;
+    }
+  ) => {
+    const res = await rawRequest<NotificationPreference>(
+      `/api/projects/${projectId}/notifications/preferences`,
+      {
+        method: "PUT",
+        body: JSON.stringify(payload),
+      }
+    );
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  listNotificationLogs: (projectId: string) =>
+    cachedGet<NotificationDispatchSummary>(`/api/projects/${projectId}/notifications/logs`),
+
+  sendNotifications: async (
+    projectId: string,
+    payload: { event_type: string; channels: string[]; custom_message?: string }
+  ) => {
+    const res = await rawRequest<NotificationDispatchSummary>(
+      `/api/projects/${projectId}/notifications/send`,
+      {
+        method: "POST",
+        body: JSON.stringify(payload),
+      }
+    );
+    clearApiCache("/api/projects");
+    return res;
+  },
+
+  sendPendingReminder: async (projectId: string) => {
+    const res = await rawRequest<NotificationDispatchSummary>(
+      `/api/projects/${projectId}/notifications/remind`,
+      { method: "POST" }
+    );
+    clearApiCache("/api/projects");
+    return res;
   },
 };

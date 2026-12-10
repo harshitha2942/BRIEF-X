@@ -2,9 +2,13 @@ from functools import lru_cache
 
 from app.services.ambiguity_detection_service import AmbiguityDetectionService
 from app.services.brief_generation_service import BriefGenerationService
+from app.services.change_impact_service import ChangeImpactService
 from app.services.classification_service import ClassificationService
+from app.services.collaboration_service import CollaborationService
 from app.services.contradiction_detection_service import ContradictionDetectionService
 from app.services.export_service import ExportService
+from app.services.language_service import LanguageService
+from app.services.notification_service import NotificationService
 from app.services.preprocessing_service import PreprocessingService
 from app.services.proposal_generation_service import ProposalGenerationService
 from app.services.question_generation_service import QuestionGenerationService
@@ -13,6 +17,7 @@ from app.services.scope_generation_service import ScopeGenerationService
 from app.services.semantic_similarity_service import SemanticSimilarityService
 from app.services.text_extraction_service import TextExtractionService
 from app.services.validation_service import ValidationService
+from app.services.version_comparison_service import VersionComparisonService
 
 
 @lru_cache(maxsize=1)
@@ -93,3 +98,28 @@ def get_export_service() -> ExportService:
 @lru_cache(maxsize=1)
 def get_text_extraction_service() -> TextExtractionService:
     return TextExtractionService()
+
+
+@lru_cache(maxsize=1)
+def get_language_service() -> LanguageService:
+    return LanguageService()
+
+
+@lru_cache(maxsize=1)
+def get_collaboration_service() -> CollaborationService:
+    return CollaborationService(validator=get_validation_service())
+
+
+@lru_cache(maxsize=1)
+def get_version_comparison_service() -> VersionComparisonService:
+    return VersionComparisonService()
+
+
+@lru_cache(maxsize=1)
+def get_change_impact_service() -> ChangeImpactService:
+    return ChangeImpactService(preprocessor=get_preprocessing_service())
+
+
+@lru_cache(maxsize=1)
+def get_notification_service() -> NotificationService:
+    return NotificationService()

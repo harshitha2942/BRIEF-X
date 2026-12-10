@@ -17,7 +17,7 @@ import { ErrorBanner, SuccessBanner } from "@/components/FeedbackBanner";
 import { DetailWorkspaceSkeleton } from "@/components/Skeletons";
 import { RequirementCard } from "@/components/RequirementCard";
 import { api } from "@/lib/api";
-import type { AnalysisData, RequirementStatus } from "@/types/briefready";
+import type { AnalysisData, RequirementStatus, ReviewerCommentItem } from "@/types/briefready";
 
 const FILTER_TABS: Array<{ key: "ALL" | RequirementStatus; label: string }> = [
   { key: "ALL", label: "All" },
@@ -32,6 +32,7 @@ export default function ProjectAnalysisPage() {
   const projectId = params.id;
 
   const [data, setData] = useState<AnalysisData | null>(null);
+  const [comments, setComments] = useState<ReviewerCommentItem[]>([]);
   const [filter, setFilter] = useState<"ALL" | RequirementStatus>("ALL");
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
@@ -43,8 +44,9 @@ export default function ProjectAnalysisPage() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api.getAnalysis(projectId);
+      const [res, comms] = await Promise.all([api.getAnalysis(projectId), api.listComments(projectId)]);
       setData(res);
+      setComments(comms);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to load analysis.");
     } finally {
@@ -54,10 +56,12 @@ export default function ProjectAnalysisPage() {
 
   useEffect(() => {
     let active = true;
-    api
-      .getAnalysis(projectId)
-      .then((res) => {
-        if (active) setData(res);
+    Promise.all([api.getAnalysis(projectId), api.listComments(projectId)])
+      .then(([res, comms]) => {
+        if (active) {
+          setData(res);
+          setComments(comms);
+        }
       })
       .catch((err) => {
         if (active) setError(err instanceof Error ? err.message : "Failed to load analysis.");
@@ -121,6 +125,27 @@ export default function ProjectAnalysisPage() {
       await loadAnalysis();
     },
     [loadAnalysis]
+  );
+
+  const handleAddComment = useCallback(
+    async (requirementId: string, commentText: string, sourceQuote?: string) => {
+      setError(null);
+      const created = await api.createComment(projectId, {
+        requirement_id: requirementId,
+        comment_text: commentText,
+        source_quote: sourceQuote,
+      });
+      setComments((prev) => [created, ...prev]);
+    },
+    [projectId]
+  );
+
+  const handleToggleComment = useCallback(
+    async (commentId: string, nextStatus: "OPEN" | "RESOLVED") => {
+      const updated = await api.updateComment(commentId, nextStatus);
+      setComments((prev) => prev.map((c) => (c.id === commentId ? updated : c)));
+    },
+    []
   );
 
   const filteredRequirements = useMemo(() => {
@@ -219,11 +244,10 @@ export default function ProjectAnalysisPage() {
                 key={tab.key}
                 type="button"
                 onClick={() => setFilter(tab.key)}
-                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition border ${
-                  filter === tab.key
-                    ? "border-[#06C8D8] bg-[#E6FAFC] text-[#087E98]"
-                    : "border-[#DCEAF5] bg-white text-[#60738F] hover:text-[#102449]"
-                }`}
+                className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold transition border ${filter === tab.key
+                  ? "border-[#06C8D8] bg-[#E6FAFC] text-[#087E98]"
+                  : "border-[#DCEAF5] bg-white text-[#60738F] hover:text-[#102449]"
+                  }`}
               >
                 {tab.label}
               </button>
@@ -254,6 +278,9 @@ export default function ProjectAnalysisPage() {
                 key={req.id}
                 requirement={req}
                 rawRequest={data?.project.raw_request}
+                comments={comments.filter((c) => c.requirement_id === req.id)}
+                onAddComment={handleAddComment}
+                onToggleComment={handleToggleComment}
                 onUpdate={handleUpdateRequirement}
               />
             ))}

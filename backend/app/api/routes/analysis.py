@@ -22,6 +22,7 @@ from app.services.registry import (
     get_classification_service,
     get_contradiction_service,
     get_extraction_service,
+    get_language_service,
     get_question_service,
     get_validation_service,
 )
@@ -76,6 +77,7 @@ def analyze_project(
                 )
 
         raw_request = project["raw_request"]
+        det_lang = get_language_service().detect_language(raw_request)
         try:
             normalized_text, llm_payload = get_extraction_service().extract_and_classify(llm, raw_request)
         except (AIProviderUnavailableError, AIResponseValidationError) as exc:
@@ -92,10 +94,24 @@ def analyze_project(
             )
             raise
 
+        # Prefer deterministic non-Latin script detection if LLM defaulted to 'en'
+        detected_lang = (
+            det_lang.language_code
+            if det_lang.language_code != "en"
+            else (llm_payload.detected_language or "en").strip().lower()
+        )
+        lang_confidence = round(
+            float(det_lang.confidence if det_lang.language_code != "en" else llm_payload.language_confidence),
+            3,
+        )
+        is_mixed_lang = bool(det_lang.is_mixed or llm_payload.is_mixed_language)
+
         prepared_reqs = get_classification_service().prepare_requirements(
             llm_payload.requirements,
             raw_request=raw_request,
             normalized_request=normalized_text,
+            detected_language=detected_lang,
+            language_confidence=lang_confidence,
         )
         # Pre-assign stable UUIDs so questions and in-memory validation run before single DB write
         for r in prepared_reqs:
@@ -120,7 +136,9 @@ def analyze_project(
                     if "POTENTIAL_CONFLICT" not in cb["validation_flags"]:
                         cb["validation_flags"].append("POTENTIAL_CONFLICT")
 
-        built_questions = get_question_service().build_questions(llm_payload.questions, prepared_reqs)
+        built_questions = get_question_service().build_questions(
+            llm_payload.questions, prepared_reqs, preferred_language=detected_lang
+        )
         for q in built_questions:
             if not q.get("id"):
                 q["id"] = str(uuid.uuid4())
@@ -151,15 +169,30 @@ def analyze_project(
                 "completeness_score": validation_res.completeness.score,
                 "completeness_breakdown": validation_res.completeness.model_dump(),
                 "last_error": None,
+                "detected_language": detected_lang,
+                "language_confidence": lang_confidence,
+                "preferred_client_language": detected_lang,
+                "language_metadata": {
+                    "language_name": get_language_service().get_language_name(detected_lang),
+                    "is_mixed_language": is_mixed_lang,
+                    "script_counts": det_lang.script_counts,
+                },
             },
+        )
+        repo.create_requirement_version(
+            project_id=project_id,
+            user_id=current_user["id"],
+            trigger_event="ANALYSIS",
+            requirements_snapshot=persisted_reqs,
         )
         repo.create_audit_log(
             user_id=current_user["id"],
             project_id=project_id,
             event_type="ANALYSIS_COMPLETED",
             summary=(
-                f"Analyzed request via {llm.provider_name}: {len(persisted_reqs)} requirements, "
-                f"{len(persisted_questions)} clarification questions, completeness {validation_res.completeness.score}%."
+                f"Analyzed request ({detected_lang}, conf={lang_confidence:.2f}) via {llm.provider_name}: "
+                f"{len(persisted_reqs)} requirements, {len(persisted_questions)} clarification questions, "
+                f"completeness {validation_res.completeness.score}%."
             ),
         )
 
