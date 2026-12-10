@@ -36,12 +36,12 @@ export function ExportControls({
         type="button"
         disabled={disabled || downloading !== null}
         onClick={() => handleDownload("pdf")}
-        className="inline-flex items-center gap-2 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:border-[#31372B] hover:bg-[#FAF7EE] transition disabled:opacity-50 shadow-xs"
+        className="inline-flex items-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8] hover:text-[#087E98] transition disabled:opacity-50 shadow-xs"
       >
         {downloading === "pdf" ? (
-          <Loader2 className="w-4 h-4 animate-spin text-[#31372B]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#06C8D8]" />
         ) : (
-          <Download className="w-4 h-4 text-[#31372B]" />
+          <Download className="w-4 h-4 text-[#087E98]" />
         )}
         Download PDF
       </button>
@@ -50,12 +50,12 @@ export function ExportControls({
         type="button"
         disabled={disabled || downloading !== null}
         onClick={() => handleDownload("docx")}
-        className="inline-flex items-center gap-2 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:border-[#31372B] hover:bg-[#FAF7EE] transition disabled:opacity-50 shadow-xs"
+        className="inline-flex items-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8] hover:text-[#087E98] transition disabled:opacity-50 shadow-xs"
       >
         {downloading === "docx" ? (
-          <Loader2 className="w-4 h-4 animate-spin text-[#31372B]" />
+          <Loader2 className="w-4 h-4 animate-spin text-[#06C8D8]" />
         ) : (
-          <FileText className="w-4 h-4 text-[#31372B]" />
+          <FileText className="w-4 h-4 text-[#7138E8]" />
         )}
         Download DOCX
       </button>

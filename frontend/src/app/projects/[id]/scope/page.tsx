@@ -31,7 +31,7 @@ function StringListEditor({
   title,
   subtitle,
   items,
-  accentClass = "text-[#31372B]",
+  accentClass = "text-[#087E98]",
   onChange,
 }: {
   title: string;
@@ -50,14 +50,14 @@ function StringListEditor({
   };
 
   return (
-    <div className="rounded-2xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 shadow-[0_6px_20px_-10px_rgba(49,55,43,0.08)] space-y-3">
+    <div className="rounded-2xl border border-[#DCEAF5] bg-white p-5 shadow-[0_6px_20px_-10px_rgba(16,36,73,0.08)] space-y-3">
       <div>
         <h3 className={`text-sm font-semibold ${accentClass}`}>{title}</h3>
-        <p className="text-[11px] text-[#5E6556]">{subtitle}</p>
+        <p className="text-[11px] text-[#60738F]">{subtitle}</p>
       </div>
       <div className="space-y-2">
         {items.length === 0 ? (
-          <p className="text-xs italic text-[#5E6556]/80">No items in this section yet.</p>
+          <p className="text-xs italic text-[#60738F]/80">No items in this section yet.</p>
         ) : (
           items.map((item, idx) => (
             <div key={idx} className="flex items-start gap-2">
@@ -68,12 +68,12 @@ function StringListEditor({
                   next[idx] = e.target.value;
                   onChange(next);
                 }}
-                className="flex-1 rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                className="flex-1 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] focus:border-[#06C8D8] focus:outline-none"
               />
               <button
                 type="button"
                 onClick={() => onChange(items.filter((_, i) => i !== idx))}
-                className="rounded-lg p-1.5 text-[#5E6556] hover:bg-[#F3EAE6] hover:text-[#693A32]"
+                className="rounded-lg p-1.5 text-[#60738F] hover:bg-red-50 hover:text-red-600"
                 title="Remove item"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -93,12 +93,12 @@ function StringListEditor({
             }
           }}
           placeholder="Add item..."
-          className="flex-1 rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+          className="flex-1 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
         />
         <button
           type="button"
           onClick={addItem}
-          className="inline-flex items-center gap-1 rounded-lg border border-[#D6CFBC] bg-[#F4EFE2] px-2.5 py-1.5 text-xs font-semibold text-[#31372B] hover:bg-[#EAE3CE]"
+          className="inline-flex items-center gap-1 rounded-lg border border-[#BDEFF5] bg-[#E6FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#087E98] hover:bg-[#D5F5FA]"
         >
           <Plus className="w-3.5 h-3.5" /> Add
         </button>
@@ -233,15 +233,15 @@ export default function ProjectScopePage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold text-[#31372B]">Project Scope Generator</h1>
+              <h1 className="text-2xl font-bold text-[#102449]">Project Scope Generator</h1>
               {scope && <BriefApprovalBadge status={scope.approval_status} />}
               {scope && (
-                <span className="font-mono text-xs font-semibold text-[#31372B] bg-[#F4EFE2] border border-[#D6CFBC] px-2 py-0.5 rounded-md">
+                <span className="font-mono text-xs font-semibold text-[#087E98] bg-[#E6FAFC] border border-[#BDEFF5] px-2 py-0.5 rounded-md">
                   v{scope.version_number}
                 </span>
               )}
             </div>
-            <p className="text-sm text-[#5E6556]">
+            <p className="text-sm text-[#60738F]">
               Converts approved &amp; confirmed requirements into Included, Excluded, and AI-suggested Additional Requirements.
             </p>
           </div>
@@ -252,14 +252,14 @@ export default function ProjectScopePage() {
                 type="button"
                 disabled={saving}
                 onClick={() => handleGenerate(true)}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:border-[#31372B] disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAF5] bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8] disabled:opacity-50"
               >
-                <RefreshCw className={`w-4 h-4 text-[#31372B] ${saving ? "animate-spin" : ""}`} /> Regenerate Scope
+                <RefreshCw className={`w-4 h-4 text-[#087E98] ${saving ? "animate-spin" : ""}`} /> Regenerate Scope
               </button>
             )}
             <Link
               href={`/projects/${projectId}/proposal`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFBC] bg-[#F4EFE2] px-4 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:bg-[#EAE3CE]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#BDEFF5] bg-[#E6FAFC] px-4 py-2 text-xs sm:text-sm font-semibold text-[#087E98] hover:bg-[#D5F5FA]"
             >
               Proposal Generator <ArrowRight className="w-4 h-4" />
             </Link>
@@ -270,9 +270,9 @@ export default function ProjectScopePage() {
         <SuccessBanner message={notice} onDismiss={() => setNotice(null)} />
 
         {!content ? (
-          <div className="rounded-2xl border border-dashed border-[#D6CFBC] bg-[#FFFFFF] p-10 text-center space-y-4">
-            <Layers className="w-8 h-8 text-[#31372B] mx-auto" />
-            <p className="text-sm text-[#5E6556] max-w-xl mx-auto">
+          <div className="rounded-2xl border border-dashed border-[#DCEAF5] bg-white p-10 text-center space-y-4">
+            <Layers className="w-8 h-8 text-[#06C8D8] mx-auto" />
+            <p className="text-sm text-[#60738F] max-w-xl mx-auto">
               Generate a structured project scope from this project&apos;s confirmed &amp; approved requirements.
               AI suggestions are kept strictly separate and never presented as client-approved decisions.
             </p>
@@ -280,7 +280,7 @@ export default function ProjectScopePage() {
               type="button"
               disabled={saving}
               onClick={() => handleGenerate(false)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] shadow-sm disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               Generate Project Scope
@@ -289,12 +289,12 @@ export default function ProjectScopePage() {
         ) : (
           <div className="space-y-6">
             {content.unresolved_warnings.length > 0 && (
-              <div className="rounded-2xl border border-[#DCD0B2] bg-[#F4EFE0] p-4 space-y-2">
-                <div className="flex items-center gap-2 text-sm font-semibold text-[#5C4E32]">
+              <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 space-y-2">
+                <div className="flex items-center gap-2 text-sm font-semibold text-amber-800">
                   <AlertTriangle className="w-4 h-4" />
                   Unresolved Requirements Warning
                 </div>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-[#31372B]">
+                <ul className="list-disc pl-5 space-y-1 text-xs text-amber-900">
                   {content.unresolved_warnings.map((w, i) => (
                     <li key={i}>{w}</li>
                   ))}
@@ -302,18 +302,18 @@ export default function ProjectScopePage() {
               </div>
             )}
 
-            <div className="rounded-2xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 shadow-xs space-y-2">
-              <label className="text-sm font-semibold text-[#31372B]">Scope Summary</label>
+            <div className="rounded-2xl border border-[#DCEAF5] bg-white p-5 shadow-xs space-y-2">
+              <label className="text-sm font-semibold text-[#087E98]">Scope Summary</label>
               <textarea
                 value={content.scope_summary}
                 onChange={(e) => setContent({ ...content, scope_summary: e.target.value })}
                 rows={3}
-                className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 p-3 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] p-3 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
               />
             </div>
 
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-[#28301F]">
+              <h2 className="text-base font-bold text-[#10B981]">
                 A. Included Features (Confirmed / Approved)
               </h2>
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -321,28 +321,28 @@ export default function ProjectScopePage() {
                   title="Included Features"
                   subtitle="Features explicitly confirmed or approved by the client"
                   items={content.included_features}
-                  accentClass="text-[#28301F]"
+                  accentClass="text-emerald-700"
                   onChange={(next) => setContent({ ...content, included_features: next })}
                 />
                 <StringListEditor
                   title="Included Functionalities"
                   subtitle="Core functional & non-functional capabilities in scope"
                   items={content.included_functionalities}
-                  accentClass="text-[#28301F]"
+                  accentClass="text-emerald-700"
                   onChange={(next) => setContent({ ...content, included_functionalities: next })}
                 />
                 <StringListEditor
                   title="Agreed Deliverables"
                   subtitle="Tangible outputs included in this scope"
                   items={content.agreed_deliverables}
-                  accentClass="text-[#28301F]"
+                  accentClass="text-emerald-700"
                   onChange={(next) => setContent({ ...content, agreed_deliverables: next })}
                 />
               </div>
             </div>
 
             <div className="space-y-3">
-              <h2 className="text-base font-bold text-[#5C4E32]">
+              <h2 className="text-base font-bold text-amber-700">
                 B. Excluded Features (Explicit vs Not in Approved Scope)
               </h2>
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -350,42 +350,42 @@ export default function ProjectScopePage() {
                   title="Explicitly Excluded by Client"
                   subtitle="Features explicitly rejected or excluded during review"
                   items={content.explicitly_excluded}
-                  accentClass="text-[#693A32]"
+                  accentClass="text-red-700"
                   onChange={(next) => setContent({ ...content, explicitly_excluded: next })}
                 />
                 <StringListEditor
                   title="Not Included / Not Mentioned in Approved Scope"
                   subtitle="Unconfirmed, missing, or unmentioned items — NOT claimed as explicitly rejected"
                   items={content.not_in_approved_scope}
-                  accentClass="text-[#5C4E32]"
+                  accentClass="text-amber-700"
                   onChange={(next) => setContent({ ...content, not_in_approved_scope: next })}
                 />
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#D6CFBC] bg-[#FFFFFF] p-5 shadow-xs space-y-4">
+            <div className="rounded-2xl border border-[#BCEAF0] bg-white p-5 shadow-xs space-y-4">
               <div>
-                <h2 className="text-base font-bold text-[#31372B]">
+                <h2 className="text-base font-bold text-[#087E98]">
                   C. Additional Requirements (AI-Suggested • Separate Approval Required)
                 </h2>
-                <p className="text-xs text-[#5E6556]">
+                <p className="text-xs text-[#60738F]">
                   Optional enhancements that may increase complexity, cost, or development time. Never treated as client-approved scope.
                 </p>
               </div>
 
               <div className="space-y-3">
                 {content.additional_requirements.length === 0 ? (
-                  <p className="text-xs italic text-[#5E6556]/80">
+                  <p className="text-xs italic text-[#60738F]/80">
                     No additional AI suggestions recorded.
                   </p>
                 ) : (
                   content.additional_requirements.map((sug, idx) => (
                     <div
                       key={idx}
-                      className="rounded-xl border border-[#E2DCCB] bg-[#FAF7EE] p-4 space-y-2"
+                      className="rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] p-4 space-y-2"
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <span className="inline-flex items-center gap-1 rounded-md bg-[#31372B] px-2 py-0.5 text-[11px] font-semibold text-[#FAF7EE]">
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[#E6FAFC] border border-[#BDEFF5] px-2 py-0.5 text-[11px] font-semibold text-[#087E98]">
                           {sug.ai_suggested ? "AI Suggestion" : "Optional Addition"} • Requires Separate Approval
                         </span>
                         <button
@@ -398,7 +398,7 @@ export default function ProjectScopePage() {
                               ),
                             })
                           }
-                          className="rounded-lg p-1 text-[#5E6556] hover:bg-[#F3EAE6] hover:text-[#693A32]"
+                          className="rounded-lg p-1 text-[#60738F] hover:bg-red-50 hover:text-red-600"
                           title="Remove suggestion"
                         >
                           <Trash2 className="w-3.5 h-3.5" />
@@ -411,7 +411,7 @@ export default function ProjectScopePage() {
                           next[idx] = { ...sug, title: e.target.value };
                           setContent({ ...content, additional_requirements: next });
                         }}
-                        className="w-full rounded-lg border border-[#D6CFBC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-semibold text-[#31372B] focus:border-[#31372B] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DCEAF5] bg-white px-3 py-1.5 text-xs font-semibold text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                       />
                       <textarea
                         value={sug.description}
@@ -421,7 +421,7 @@ export default function ProjectScopePage() {
                           setContent({ ...content, additional_requirements: next });
                         }}
                         rows={2}
-                        className="w-full rounded-lg border border-[#D6CFBC] bg-[#FFFFFF] px-3 py-1.5 text-xs text-[#5E6556] focus:border-[#31372B] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DCEAF5] bg-white px-3 py-1.5 text-xs text-[#60738F] focus:border-[#06C8D8] focus:outline-none"
                       />
                       <input
                         value={sug.impact_note}
@@ -430,37 +430,37 @@ export default function ProjectScopePage() {
                           next[idx] = { ...sug, impact_note: e.target.value };
                           setContent({ ...content, additional_requirements: next });
                         }}
-                        className="w-full rounded-lg border border-[#D6CFBC] bg-[#FFFFFF] px-3 py-1.5 text-[11px] text-[#5C4E32] focus:border-[#31372B] focus:outline-none"
+                        className="w-full rounded-lg border border-[#DCEAF5] bg-white px-3 py-1.5 text-[11px] text-amber-700 focus:border-[#06C8D8] focus:outline-none"
                       />
                     </div>
                   ))
                 )}
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-2 border-t border-[#E2DCCB]">
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-2 pt-2 border-t border-[#DCEAF5]">
                 <input
                   value={newSugTitle}
                   onChange={(e) => setNewSugTitle(e.target.value)}
                   placeholder="Optional feature title..."
-                  className="rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                 />
                 <input
                   value={newSugDesc}
                   onChange={(e) => setNewSugDesc(e.target.value)}
                   placeholder="Description..."
-                  className="rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                 />
                 <div className="flex gap-2">
                   <input
                     value={newSugImpact}
                     onChange={(e) => setNewSugImpact(e.target.value)}
                     placeholder="Cost/time impact note..."
-                    className="flex-1 rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                    className="flex-1 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                   />
                   <button
                     type="button"
                     onClick={addSuggestion}
-                    className="inline-flex items-center gap-1 rounded-lg border border-[#D6CFBC] bg-[#F4EFE2] px-3 py-1.5 text-xs font-semibold text-[#31372B] hover:bg-[#EAE3CE]"
+                    className="inline-flex items-center gap-1 rounded-lg border border-[#BDEFF5] bg-[#E6FAFC] px-3 py-1.5 text-xs font-semibold text-[#087E98] hover:bg-[#D5F5FA]"
                   >
                     <Plus className="w-3.5 h-3.5" /> Add
                   </button>
@@ -468,31 +468,31 @@ export default function ProjectScopePage() {
               </div>
             </div>
 
-            <div className="rounded-2xl border border-[#D6CFBC] bg-[#FFFFFF] p-5 shadow-sm space-y-3">
-              <div className="text-sm font-semibold text-[#31372B]">
+            <div className="rounded-2xl border border-[#BDEFF5] bg-white p-5 shadow-sm space-y-3">
+              <div className="text-sm font-semibold text-[#102449]">
                 Scope Approval Status:{" "}
-                <span className="underline decoration-[#D6CFBC] underline-offset-4">{scope?.approval_status || "DRAFT"}</span>
+                <span className="text-[#087E98]">{scope?.approval_status || "DRAFT"}</span>
               </div>
               <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
                 <input
                   value={decisionNote}
                   onChange={(e) => setDecisionNote(e.target.value)}
                   placeholder="Optional scope revision or approval note..."
-                  className="flex-1 rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3.5 py-2 text-sm text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="flex-1 rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => handleSave(false)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#31372B] hover:bg-[#FAF7EE] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2.5 text-sm font-semibold text-[#102449] hover:bg-[#F1F7FF] disabled:opacity-50"
                 >
-                  <Save className="w-4 h-4 text-[#31372B]" /> Save Draft Scope
+                  <Save className="w-4 h-4 text-[#087E98]" /> Save Draft Scope
                 </button>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => handleSave(true)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" /> Approve &amp; Save Scope
                 </button>

@@ -141,10 +141,10 @@ export default function ProjectBriefPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold text-[#31372B]">Project Brief</h1>
+              <h1 className="text-2xl font-bold text-[#102449]">Project Brief</h1>
               {brief && <BriefApprovalBadge status={brief.approval_status} />}
             </div>
-            <p className="text-sm text-[#5E6556]">
+            <p className="text-sm text-[#60738F]">
               Unanswered clarification questions remain separated in Section 10 and never become confirmed scope silently.
             </p>
           </div>
@@ -159,15 +159,15 @@ export default function ProjectBriefPage() {
             )}
             <Link
               href={`/projects/${projectId}/scope`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFBC] bg-[#F4EFE2] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:bg-[#EAE3CE]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#BDEFF5] bg-[#E6FAFC] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#087E98] hover:bg-[#D5F5FA]"
             >
               <Layers className="w-4 h-4" /> Scope Generator
             </Link>
             <Link
               href={`/projects/${projectId}/history`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:border-[#31372B]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAF5] bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8]"
             >
-              <History className="w-4 h-4 text-[#5E6556]" /> Version History
+              <History className="w-4 h-4 text-[#60738F]" /> Version History
             </Link>
           </div>
         </div>
@@ -176,15 +176,15 @@ export default function ProjectBriefPage() {
         <SuccessBanner message={notice} onDismiss={() => setNotice(null)} />
 
         {!brief ? (
-          <div className="rounded-2xl border border-dashed border-[#D6CFBC] bg-[#FFFFFF] p-10 text-center space-y-4">
-            <p className="text-sm text-[#5E6556]">
+          <div className="rounded-2xl border border-dashed border-[#DCEAF5] bg-white p-10 text-center space-y-4">
+            <p className="text-sm text-[#60738F]">
               No brief version has been generated yet for this project.
             </p>
             <button
               type="button"
               disabled={saving}
               onClick={handleGenerateInitial}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] shadow-sm disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <FilePlus2 className="w-4 h-4" />}
               Generate Structured Project Brief

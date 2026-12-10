@@ -60,13 +60,13 @@ export function BriefEditor({
 
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 shadow-[0_6px_20px_-10px_rgba(49,55,43,0.1)] space-y-4">
+      <div className="rounded-2xl border border-[#DCEAF5] bg-white p-5 shadow-[0_6px_20px_-10px_rgba(16,36,73,0.1)] space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
           <div>
-            <h2 className="text-lg font-semibold text-[#31372B]">
+            <h2 className="text-lg font-semibold text-[#102449]">
               Editable Project Brief (Current: v{versionNumber})
             </h2>
-            <p className="text-xs text-[#5E6556]">
+            <p className="text-xs text-[#60738F]">
               Saving or approving creates a new immutable version in project history.
             </p>
           </div>
@@ -74,20 +74,20 @@ export function BriefEditor({
             type="button"
             disabled={saving}
             onClick={onRegenerate}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFBC] bg-[#FAF7EE] px-3.5 py-2 text-xs font-medium text-[#31372B] hover:border-[#31372B] transition disabled:opacity-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2 text-xs font-medium text-[#102449] hover:border-[#06C8D8] transition disabled:opacity-50"
           >
-            <RefreshCw className={`w-3.5 h-3.5 text-[#31372B] ${saving ? "animate-spin" : ""}`} />
+            <RefreshCw className={`w-3.5 h-3.5 text-[#087E98] ${saving ? "animate-spin" : ""}`} />
             Regenerate from Latest Validation
           </button>
         </div>
 
         <div className="space-y-1.5">
-          <label className="text-sm font-semibold text-[#31372B]">1. Project Overview</label>
+          <label className="text-sm font-semibold text-[#087E98]">1. Project Overview</label>
           <textarea
             value={content.project_overview}
             onChange={(e) => setContent({ ...content, project_overview: e.target.value })}
             rows={3}
-            className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 p-3 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+            className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] p-3 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
           />
         </div>
       </div>
@@ -98,28 +98,28 @@ export function BriefEditor({
           return (
             <div
               key={sec.key}
-              className="rounded-2xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 shadow-[0_6px_20px_-10px_rgba(49,55,43,0.08)] space-y-3"
+              className="rounded-2xl border border-[#DCEAF5] bg-white p-5 shadow-[0_6px_20px_-10px_rgba(16,36,73,0.08)] space-y-3"
             >
               <div>
-                <h3 className="text-sm font-semibold text-[#31372B]">{sec.label}</h3>
-                <p className="text-[11px] text-[#5E6556]">{sec.hint}</p>
+                <h3 className="text-sm font-semibold text-[#087E98]">{sec.label}</h3>
+                <p className="text-[11px] text-[#60738F]">{sec.hint}</p>
               </div>
 
               <div className="space-y-2">
                 {items.length === 0 ? (
-                  <p className="text-xs italic text-[#5E6556]/80">No items in this section yet.</p>
+                  <p className="text-xs italic text-[#60738F]/80">No items in this section yet.</p>
                 ) : (
                   items.map((item, idx) => (
                     <div key={`${sec.key}-${idx}`} className="flex items-start gap-2">
                       <input
                         value={item}
                         onChange={(e) => updateListItem(sec.key, idx, e.target.value)}
-                        className="flex-1 rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                        className="flex-1 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => removeListItem(sec.key, idx)}
-                        className="rounded-lg p-1.5 text-[#5E6556] hover:bg-[#F3EAE6] hover:text-[#693A32]"
+                        className="rounded-lg p-1.5 text-[#60738F] hover:bg-red-50 hover:text-red-600"
                         title="Remove item"
                       >
                         <Trash2 className="w-3.5 h-3.5" />
@@ -140,12 +140,12 @@ export function BriefEditor({
                     }
                   }}
                   placeholder="Add item..."
-                  className="flex-1 rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="flex-1 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
                 />
                 <button
                   type="button"
                   onClick={() => addListItem(sec.key)}
-                  className="inline-flex items-center gap-1 rounded-lg border border-[#D6CFBC] bg-[#F4EFE2] px-2.5 py-1.5 text-xs font-semibold text-[#31372B] hover:bg-[#EAE3CE]"
+                  className="inline-flex items-center gap-1 rounded-lg border border-[#06C8D8]/40 bg-[#E6FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#087E98] hover:bg-[#D5F5FA]"
                 >
                   <Plus className="w-3.5 h-3.5" /> Add
                 </button>
@@ -155,13 +155,13 @@ export function BriefEditor({
         })}
       </div>
 
-      <div className="rounded-2xl border border-[#D6CFBC] bg-[#FFFFFF] p-5 shadow-sm space-y-4">
+      <div className="rounded-2xl border border-[#BCEAF0] bg-white p-5 shadow-sm space-y-4">
         <div className="space-y-1">
-          <h3 className="text-sm font-semibold text-[#31372B]">
+          <h3 className="text-sm font-semibold text-[#102449]">
             13. Approval Status:{" "}
-            <span className="underline decoration-[#D6CFBC] underline-offset-4">{content.approval_status}</span>
+            <span className="text-[#087E98]">{content.approval_status}</span>
           </h3>
-          <p className="text-xs text-[#5E6556]">
+          <p className="text-xs text-[#60738F]">
             Approving creates a permanent approved brief version while preserving all prior drafts and versions.
           </p>
         </div>
@@ -171,21 +171,21 @@ export function BriefEditor({
             value={decisionNote}
             onChange={(e) => setDecisionNote(e.target.value)}
             placeholder="Optional approval or revision note (recorded in decision log)..."
-            className="flex-1 rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3.5 py-2 text-sm text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+            className="flex-1 rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
           />
           <button
             type="button"
             disabled={saving}
             onClick={() => onSaveDraft(content, decisionNote || "Saved draft revision")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#31372B] hover:bg-[#FAF7EE] transition disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2.5 text-sm font-semibold text-[#102449] hover:bg-[#F1F7FF] transition disabled:opacity-50"
           >
-            <Save className="w-4 h-4 text-[#31372B]" /> Save Draft Version
+            <Save className="w-4 h-4 text-[#087E98]" /> Save Draft Version
           </button>
           <button
             type="button"
             disabled={saving}
             onClick={() => onApprove(content, decisionNote || "Approved project brief")}
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] transition disabled:opacity-50"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 transition disabled:opacity-50"
           >
             <CheckCircle2 className="w-4 h-4" /> Approve &amp; Create New Version
           </button>

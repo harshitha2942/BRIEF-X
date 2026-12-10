@@ -201,15 +201,15 @@ export default function ProjectProposalPage() {
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="space-y-1">
             <div className="flex flex-wrap items-center gap-3">
-              <h1 className="text-2xl font-bold text-[#31372B]">Proposal Generator</h1>
+              <h1 className="text-2xl font-bold text-[#102449]">Proposal Generator</h1>
               {proposal && <BriefApprovalBadge status={proposal.approval_status} />}
               {proposal && (
-                <span className="font-mono text-xs font-semibold text-[#31372B] bg-[#F4EFE2] border border-[#D6CFBC] px-2 py-0.5 rounded-md">
+                <span className="font-mono text-xs font-semibold text-[#087E98] bg-[#E6FAFC] border border-[#BDEFF5] px-2 py-0.5 rounded-md">
                   v{proposal.version_number}
                 </span>
               )}
             </div>
-            <p className="text-sm text-[#5E6556]">
+            <p className="text-sm text-[#60738F]">
               Converts approved brief &amp; scope into a complete editable proposal. Never invents client prices or deadlines.
             </p>
           </div>
@@ -221,15 +221,15 @@ export default function ProjectProposalPage() {
                   type="button"
                   disabled={saving}
                   onClick={() => handleGenerate(true)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:border-[#31372B] disabled:opacity-50"
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAF5] bg-white px-3.5 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8] disabled:opacity-50"
                 >
-                  <RefreshCw className={`w-4 h-4 text-[#31372B] ${saving ? "animate-spin" : ""}`} /> Regenerate
+                  <RefreshCw className={`w-4 h-4 text-[#087E98] ${saving ? "animate-spin" : ""}`} /> Regenerate
                 </button>
                 <button
                   type="button"
                   disabled={exporting}
                   onClick={handleExportPdf}
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-4 py-2 text-xs sm:text-sm font-semibold text-[#FAF7EE] shadow-sm disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
                 >
                   {exporting ? (
                     <Loader2 className="w-4 h-4 animate-spin" />
@@ -242,9 +242,9 @@ export default function ProjectProposalPage() {
                   type="button"
                   disabled={exporting}
                   onClick={handleExportDocx}
-                  className="inline-flex items-center gap-2 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:border-[#31372B] disabled:opacity-50"
+                  className="inline-flex items-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8] disabled:opacity-50"
                 >
-                  <Download className="w-4 h-4 text-[#31372B]" />
+                  <Download className="w-4 h-4 text-[#087E98]" />
                   Export DOCX
                 </button>
               </>
@@ -256,9 +256,9 @@ export default function ProjectProposalPage() {
         <SuccessBanner message={notice} onDismiss={() => setNotice(null)} />
 
         {(!scope || scope.approval_status !== "APPROVED") && (
-          <div className="rounded-2xl border border-[#DCD0B2] bg-[#F4EFE0] p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-[#31372B]">
+          <div className="rounded-2xl border border-amber-200 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-amber-900">
             <div className="flex items-start gap-2.5">
-              <AlertTriangle className="w-4 h-4 text-[#5C4E32] shrink-0 mt-0.5" />
+              <AlertTriangle className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
               <span>
                 Scope Status: <strong>{scope ? scope.approval_status : "Not Generated"}</strong>.
                 For best accuracy, approve the Project Scope before finalizing your proposal.
@@ -266,15 +266,15 @@ export default function ProjectProposalPage() {
             </div>
             <Link
               href={`/projects/${projectId}/scope`}
-              className="font-semibold text-[#31372B] underline shrink-0"
+              className="font-semibold text-amber-800 underline shrink-0"
             >
               Open Scope Generator
             </Link>
           </div>
         )}
 
-        <div className="rounded-2xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 shadow-xs space-y-3">
-          <div className="text-xs font-semibold uppercase tracking-wider text-[#31372B]">
+        <div className="rounded-2xl border border-[#DCEAF5] bg-white p-5 shadow-xs space-y-3">
+          <div className="text-xs font-semibold uppercase tracking-wider text-[#087E98]">
             Optional Client &amp; Commercial Inputs (Leave blank for &ldquo;To be confirmed&rdquo;)
           </div>
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -282,27 +282,27 @@ export default function ProjectProposalPage() {
               value={clientNameInput}
               onChange={(e) => setClientNameInput(e.target.value)}
               placeholder="Client / Organization Name (optional)"
-              className="rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3.5 py-2 text-xs text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+              className="rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2 text-xs text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
             />
             <input
               value={estimatedCostInput}
               onChange={(e) => setEstimatedCostInput(e.target.value)}
               placeholder="Estimated Cost, e.g. $8,500 (optional)"
-              className="rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3.5 py-2 text-xs text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+              className="rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2 text-xs text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
             />
             <input
               value={timelineInput}
               onChange={(e) => setTimelineInput(e.target.value)}
               placeholder="Milestones, e.g. Week 1 Design; Week 4 Launch"
-              className="rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3.5 py-2 text-xs text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+              className="rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2 text-xs text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
             />
           </div>
         </div>
 
         {!content ? (
-          <div className="rounded-2xl border border-dashed border-[#D6CFBC] bg-[#FFFFFF] p-10 text-center space-y-4">
-            <Briefcase className="w-8 h-8 text-[#31372B] mx-auto" />
-            <p className="text-sm text-[#5E6556] max-w-xl mx-auto">
+          <div className="rounded-2xl border border-dashed border-[#DCEAF5] bg-white p-10 text-center space-y-4">
+            <Briefcase className="w-8 h-8 text-[#7138E8] mx-auto" />
+            <p className="text-sm text-[#60738F] max-w-xl mx-auto">
               Generate an editable 15-section client proposal using your project brief and scope.
               Any unspecified cost, client name, or timeline will cleanly display &ldquo;To be confirmed&rdquo;.
             </p>
@@ -310,7 +310,7 @@ export default function ProjectProposalPage() {
               type="button"
               disabled={saving}
               onClick={() => handleGenerate(false)}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] shadow-sm disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
             >
               {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Sparkles className="w-4 h-4" />}
               Generate Professional Proposal
@@ -318,46 +318,46 @@ export default function ProjectProposalPage() {
           </div>
         ) : (
           <div className="space-y-6">
-            <div className="rounded-2xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 shadow-xs grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="rounded-2xl border border-[#DCEAF5] bg-white p-5 shadow-xs grid grid-cols-1 md:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#31372B]">1. Proposal Title</label>
+                <label className="text-xs font-semibold text-[#087E98]">1. Proposal Title</label>
                 <input
                   value={content.proposal_title}
                   onChange={(e) => setContent({ ...content, proposal_title: e.target.value })}
-                  className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-2 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-2 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#31372B]">2. Client Name</label>
+                <label className="text-xs font-semibold text-[#087E98]">2. Client Name</label>
                 <input
                   value={content.client_name}
                   onChange={(e) => setContent({ ...content, client_name: e.target.value })}
-                  className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-2 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-2 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#31372B]">3. Project Name</label>
+                <label className="text-xs font-semibold text-[#087E98]">3. Project Name</label>
                 <input
                   value={content.project_name}
                   onChange={(e) => setContent({ ...content, project_name: e.target.value })}
-                  className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-2 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-2 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                 />
               </div>
               <div className="space-y-1.5">
-                <label className="text-xs font-semibold text-[#31372B]">13. Estimated Cost</label>
+                <label className="text-xs font-semibold text-[#087E98]">13. Estimated Cost</label>
                 <input
                   value={content.estimated_cost}
                   onChange={(e) => setContent({ ...content, estimated_cost: e.target.value })}
-                  className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-2 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-2 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                 />
               </div>
               <div className="md:col-span-2 space-y-1.5">
-                <label className="text-xs font-semibold text-[#31372B]">4. Project Overview</label>
+                <label className="text-xs font-semibold text-[#087E98]">4. Project Overview</label>
                 <textarea
                   value={content.project_overview}
                   onChange={(e) => setContent({ ...content, project_overview: e.target.value })}
                   rows={3}
-                  className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 p-3 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] p-3 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                 />
               </div>
             </div>
@@ -368,15 +368,15 @@ export default function ProjectProposalPage() {
                 return (
                   <div
                     key={sec.key}
-                    className="rounded-2xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 shadow-xs space-y-3"
+                    className="rounded-2xl border border-[#DCEAF5] bg-white p-5 shadow-xs space-y-3"
                   >
                     <div>
-                      <h3 className="text-sm font-semibold text-[#31372B]">{sec.label}</h3>
-                      <p className="text-[11px] text-[#5E6556]">{sec.hint}</p>
+                      <h3 className="text-sm font-semibold text-[#087E98]">{sec.label}</h3>
+                      <p className="text-[11px] text-[#60738F]">{sec.hint}</p>
                     </div>
                     <div className="space-y-2">
                       {items.length === 0 ? (
-                        <p className="text-xs italic text-[#5E6556]/80">No items yet.</p>
+                        <p className="text-xs italic text-[#60738F]/80">No items yet.</p>
                       ) : (
                         items.map((item, idx) => (
                           <div key={`${sec.key}-${idx}`} className="flex items-start gap-2">
@@ -387,7 +387,7 @@ export default function ProjectProposalPage() {
                                 next[idx] = e.target.value;
                                 setContent({ ...content, [sec.key]: next });
                               }}
-                              className="flex-1 rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                              className="flex-1 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] focus:border-[#06C8D8] focus:outline-none"
                             />
                             <button
                               type="button"
@@ -397,7 +397,7 @@ export default function ProjectProposalPage() {
                                   [sec.key]: items.filter((_, i) => i !== idx),
                                 })
                               }
-                              className="rounded-lg p-1.5 text-[#5E6556] hover:bg-[#F3EAE6] hover:text-[#693A32]"
+                              className="rounded-lg p-1.5 text-[#60738F] hover:bg-red-50 hover:text-red-600"
                               title="Remove item"
                             >
                               <Trash2 className="w-3.5 h-3.5" />
@@ -419,12 +419,12 @@ export default function ProjectProposalPage() {
                           }
                         }}
                         placeholder="Add item..."
-                        className="flex-1 rounded-lg border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3 py-1.5 text-xs text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                        className="flex-1 rounded-lg border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5 text-xs text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
                       />
                       <button
                         type="button"
                         onClick={() => addListItem(sec.key)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-[#D6CFBC] bg-[#F4EFE2] px-2.5 py-1.5 text-xs font-semibold text-[#31372B] hover:bg-[#EAE3CE]"
+                        className="inline-flex items-center gap-1 rounded-lg border border-[#BDEFF5] bg-[#E6FAFC] px-2.5 py-1.5 text-xs font-semibold text-[#087E98] hover:bg-[#D5F5FA]"
                       >
                         <Plus className="w-3.5 h-3.5" /> Add
                       </button>
@@ -434,17 +434,17 @@ export default function ProjectProposalPage() {
               })}
             </div>
 
-            <div className="rounded-2xl border border-[#D6CFBC] bg-[#FFFFFF] p-5 shadow-sm space-y-4">
+            <div className="rounded-2xl border border-[#BDEFF5] bg-white p-5 shadow-sm space-y-4">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl bg-[#FAF7EE] p-3 border border-[#E2DCCB]">
-                  <div className="text-[#5E6556]">Proposal Approval Status</div>
-                  <div className="font-semibold text-[#31372B] mt-0.5">
+                <div className="rounded-xl bg-[#F8FBFF] p-3 border border-[#DCEAF5]">
+                  <div className="text-[#60738F]">Proposal Approval Status</div>
+                  <div className="font-semibold text-[#087E98] mt-0.5">
                     {proposal?.approval_status || "DRAFT"}
                   </div>
                 </div>
-                <div className="rounded-xl bg-[#FAF7EE] p-3 border border-[#E2DCCB]">
-                  <div className="text-[#5E6556]">Linked Scope Approval Status</div>
-                  <div className="font-semibold text-[#31372B] mt-0.5">
+                <div className="rounded-xl bg-[#F8FBFF] p-3 border border-[#DCEAF5]">
+                  <div className="text-[#60738F]">Linked Scope Approval Status</div>
+                  <div className="font-semibold text-[#102449] mt-0.5">
                     {content.approval_section?.scope_approval_status || "UNAPPROVED"}
                   </div>
                 </div>
@@ -455,21 +455,21 @@ export default function ProjectProposalPage() {
                   value={decisionNote}
                   onChange={(e) => setDecisionNote(e.target.value)}
                   placeholder="Optional proposal revision or approval note..."
-                  className="flex-1 rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-3.5 py-2 text-sm text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
+                  className="flex-1 rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2 text-sm text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
                 />
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => handleSave(false)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#31372B] hover:bg-[#FAF7EE] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2.5 text-sm font-semibold text-[#102449] hover:bg-[#F1F7FF] disabled:opacity-50"
                 >
-                  <Save className="w-4 h-4 text-[#31372B]" /> Save Draft Proposal
+                  <Save className="w-4 h-4 text-[#087E98]" /> Save Draft Proposal
                 </button>
                 <button
                   type="button"
                   disabled={saving}
                   onClick={() => handleSave(true)}
-                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] disabled:opacity-50"
+                  className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white hover:opacity-95 disabled:opacity-50"
                 >
                   <CheckCircle2 className="w-4 h-4" /> Approve Proposal
                 </button>
