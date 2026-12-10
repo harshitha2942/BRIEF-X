@@ -95,14 +95,14 @@ export default function MyRequestsPage() {
       <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#102449]">My Requests</h1>
-            <p className="text-sm text-[#60738F]">
+            <h1 className="text-2xl font-bold text-[#31372B]">My Requests</h1>
+            <p className="text-sm text-[#5E6556]">
               All project requests, requirement analyses, scopes, briefs, and proposals in your workspace.
             </p>
           </div>
           <Link
             href="/projects/new"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition"
+            className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-4 py-2.5 text-sm font-semibold text-[#FAF7EE] shadow-sm transition"
           >
             <Plus className="h-4 w-4" /> Create New Request
           </Link>
@@ -119,8 +119,8 @@ export default function MyRequestsPage() {
                 onClick={() => setStatusFilter(tab.key)}
                 className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition ${
                   statusFilter === tab.key
-                    ? "border-[#06C8D8] bg-[#E6FAFC] text-[#087E98]"
-                    : "border-[#DCEAF5] bg-white text-[#60738F] hover:text-[#102449]"
+                    ? "border-[#31372B] bg-[#31372B] text-[#FAF7EE]"
+                    : "border-[#E2DCCB] bg-[#FFFFFF] text-[#5E6556] hover:border-[#31372B] hover:text-[#31372B]"
                 }`}
               >
                 {tab.label}
@@ -129,12 +129,12 @@ export default function MyRequestsPage() {
           </div>
 
           <div className="relative w-full lg:w-72">
-            <Search className="w-4 h-4 text-[#60738F] absolute left-3 top-1/2 -translate-y-1/2" />
+            <Search className="w-4 h-4 text-[#5E6556] absolute left-3 top-1/2 -translate-y-1/2" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search requests..."
-              className="w-full rounded-xl border border-[#DCEAF5] bg-white pl-9 pr-3 py-2 text-xs text-[#102449] placeholder-[#60738F]/70 focus:border-[#06C8D8] focus:outline-none"
+              className="w-full rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] pl-9 pr-3 py-2 text-xs text-[#31372B] placeholder-[#5E6556]/70 focus:border-[#31372B] focus:outline-none"
             />
           </div>
         </div>
@@ -142,14 +142,14 @@ export default function MyRequestsPage() {
         {loading ? (
           <ProjectGridSkeleton />
         ) : filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#DCEAF5] bg-white p-10 text-center space-y-3">
-            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#E6FAFC] text-[#087E98]">
+          <div className="rounded-2xl border border-dashed border-[#D6CFBC] bg-[#FFFFFF] p-10 text-center space-y-3">
+            <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-[#F4EFE2] text-[#31372B]">
               <FolderOpen className="h-6 w-6" />
             </div>
-            <p className="text-base font-semibold text-[#102449]">
+            <p className="text-base font-semibold text-[#31372B]">
               {projects.length === 0 ? "No project requests yet." : "No matching requests found."}
             </p>
-            <p className="text-sm text-[#60738F]">
+            <p className="text-sm text-[#5E6556]">
               {projects.length === 0
                 ? "Start by creating your first project brief."
                 : "Try adjusting your status filter or search query."}
@@ -157,7 +157,7 @@ export default function MyRequestsPage() {
             {projects.length === 0 && (
               <Link
                 href="/projects/new"
-                className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] transition"
               >
                 <Plus className="h-4 w-4" /> Create New Request
               </Link>

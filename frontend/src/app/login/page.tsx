@@ -28,13 +28,13 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#F1F7FF] flex items-center justify-center p-4">
-      <div className="w-full max-w-md rounded-3xl border border-[#DCEAF5] bg-white p-8 shadow-[0_16px_40px_-16px_rgba(16,36,73,0.16)] space-y-6">
+    <div className="min-h-screen bg-[#FAF7EE] flex items-center justify-center p-4">
+      <div className="w-full max-w-md rounded-3xl border border-[#E2DCCB] bg-[#FFFFFF] p-8 shadow-[0_16px_40px_-16px_rgba(49,55,43,0.14)] space-y-6">
         <div className="space-y-3">
           <BriefReadyLogo variant="light-bg" />
           <div>
-            <h1 className="text-xl font-bold text-[#102449]">Sign in to your workspace</h1>
-            <p className="text-xs text-[#60738F]">
+            <h1 className="text-xl font-bold text-[#31372B]">Sign in to your workspace</h1>
+            <p className="text-xs text-[#5E6556]">
               Access your project requests, briefs, scopes, and proposals.
             </p>
           </div>
@@ -44,42 +44,42 @@ export default function LoginPage() {
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#102449]">Email address</label>
+            <label className="text-xs font-semibold text-[#31372B]">Email address</label>
             <input
               type="email"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
               placeholder="you@company.com"
-              className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
+              className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/70 px-3.5 py-2.5 text-sm text-[#31372B] placeholder:text-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
             />
           </div>
 
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold text-[#102449]">Password</label>
+            <label className="text-xs font-semibold text-[#31372B]">Password</label>
             <input
               type="password"
               required
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               placeholder="••••••••"
-              className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3.5 py-2.5 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
+              className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/70 px-3.5 py-2.5 text-sm text-[#31372B] placeholder:text-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
             />
           </div>
 
           <button
             type="submit"
             disabled={submitting}
-            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition disabled:opacity-50"
+            className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-4 py-2.5 text-sm font-semibold text-[#FAF7EE] shadow-sm transition disabled:opacity-50"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
             {submitting ? "Signing in..." : "Sign in"}
           </button>
         </form>
 
-        <p className="text-center text-xs text-[#60738F]">
+        <p className="text-center text-xs text-[#5E6556]">
           Don&apos;t have an account?{" "}
-          <Link href="/signup" className="text-[#087E98] font-semibold hover:underline">
+          <Link href="/signup" className="text-[#31372B] font-semibold hover:underline">
             Create an account
           </Link>
         </p>

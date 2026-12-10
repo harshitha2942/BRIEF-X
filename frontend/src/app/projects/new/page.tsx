@@ -115,14 +115,14 @@ export default function NewProjectPage() {
     <AppShell>
       <div className="max-w-4xl mx-auto space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-[#102449]">New Request</h1>
-          <p className="text-sm text-[#60738F]">
+          <h1 className="text-2xl font-bold text-[#31372B]">New Request</h1>
+          <p className="text-sm text-[#5E6556]">
             Paste an unstructured client request or upload a TXT, PDF, or DOCX brief for AI requirement extraction and validation.
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <span className="text-xs font-medium text-[#60738F]">Quick templates:</span>
+          <span className="text-xs font-medium text-[#5E6556]">Quick templates:</span>
           {SAMPLE_REQUESTS.map((s) => (
             <button
               key={s.label}
@@ -132,7 +132,7 @@ export default function NewProjectPage() {
                 setRawRequest(s.text);
                 setDocPreview(null);
               }}
-              className="rounded-xl border border-[#DCEAF5] bg-white px-3 py-1.5 text-xs font-medium text-[#60738F] hover:border-[#06C8D8] hover:text-[#087E98] transition shadow-2xs"
+              className="rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-3 py-1.5 text-xs font-medium text-[#5E6556] hover:border-[#31372B] hover:text-[#31372B] transition shadow-2xs"
             >
               {s.label}
             </button>
@@ -142,30 +142,30 @@ export default function NewProjectPage() {
         <ErrorBanner message={error} onDismiss={() => setError(null)} />
         <SuccessBanner message={notice} onDismiss={() => setNotice(null)} />
 
-        <div className="rounded-3xl border border-[#DCEAF5] bg-white p-6 sm:p-8 shadow-[0_12px_32px_-16px_rgba(16,36,73,0.14)] space-y-5">
+        <div className="rounded-3xl border border-[#E2DCCB] bg-[#FFFFFF] p-6 sm:p-8 shadow-[0_12px_32px_-16px_rgba(49,55,43,0.12)] space-y-5">
           <div className="space-y-1.5">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#60738F]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#5E6556]">
               Project Title
             </label>
             <input
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="e.g., E-Commerce Platform MVP"
-              className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-4 py-2.5 text-sm text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none"
+              className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 px-4 py-2.5 text-sm text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
             />
           </div>
 
           <div className="space-y-2">
-            <label className="text-xs font-semibold uppercase tracking-wider text-[#60738F]">
+            <label className="text-xs font-semibold uppercase tracking-wider text-[#5E6556]">
               Upload Supporting Document (Optional: TXT, PDF, DOCX up to 5 MB)
             </label>
-            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#06C8D8]/60 bg-[#F4FBFF] p-5 hover:bg-[#EAF8FD] transition">
+            <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-[#B7AF97] bg-[#FAF7EE] p-5 hover:bg-[#F4EFE2] hover:border-[#31372B] transition">
               {extracting ? (
-                <Loader2 className="w-6 h-6 animate-spin text-[#06C8D8]" />
+                <Loader2 className="w-6 h-6 animate-spin text-[#31372B]" />
               ) : (
-                <UploadCloud className="w-6 h-6 text-[#087E98]" />
+                <UploadCloud className="w-6 h-6 text-[#31372B]" />
               )}
-              <span className="text-xs font-semibold text-[#102449]">
+              <span className="text-xs font-semibold text-[#31372B]">
                 {extracting
                   ? "Extracting document text..."
                   : docPreview
@@ -183,10 +183,10 @@ export default function NewProjectPage() {
 
           <div className="space-y-1.5">
             <div className="flex items-center justify-between">
-              <label className="text-xs font-semibold uppercase tracking-wider text-[#60738F]">
+              <label className="text-xs font-semibold uppercase tracking-wider text-[#5E6556]">
                 Client Request / Extracted Source Text
               </label>
-              <span className="text-[11px] text-[#60738F]">
+              <span className="text-[11px] text-[#5E6556]">
                 {rawRequest.length.toLocaleString()} / 50,000 chars
               </span>
             </div>
@@ -195,7 +195,7 @@ export default function NewProjectPage() {
               onChange={(e) => setRawRequest(e.target.value)}
               rows={9}
               placeholder="Paste raw client emails, meeting notes, or problem statements here..."
-              className="w-full rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] p-4 text-sm text-[#102449] placeholder-[#60738F]/60 focus:border-[#06C8D8] focus:outline-none leading-relaxed"
+              className="w-full rounded-xl border border-[#D6CFBC] bg-[#FAF7EE]/60 p-4 text-sm text-[#31372B] placeholder-[#5E6556]/60 focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none leading-relaxed"
             />
           </div>
 
@@ -204,15 +204,15 @@ export default function NewProjectPage() {
               type="button"
               disabled={submitting || extracting}
               onClick={() => handleSubmit(false)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2.5 text-sm font-semibold text-[#102449] hover:bg-[#F1F7FF] transition disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2.5 text-sm font-semibold text-[#31372B] hover:bg-[#FAF7EE] transition disabled:opacity-50"
             >
-              <FileUp className="w-4 h-4 text-[#087E98]" /> Save Draft Only
+              <FileUp className="w-4 h-4 text-[#31372B]" /> Save Draft Only
             </button>
             <button
               type="button"
               disabled={submitting || extracting}
               onClick={() => handleSubmit(true)}
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 transition disabled:opacity-50"
+              className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] shadow-sm transition disabled:opacity-50"
             >
               {submitting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />

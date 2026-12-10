@@ -11,25 +11,25 @@ import type { ChangeImpactRecord, ProjectSummary, SectionDiffItem, VersionCompar
 
 function SectionDiffList({ title, sections }: { title: string; sections: SectionDiffItem[] }) {
   return (
-    <div className="rounded-3xl border border-[#DCEAF5] bg-white p-5 space-y-3">
-      <h3 className="text-base font-bold text-[#102449]">{title}</h3>
+    <div className="rounded-3xl border border-[#E2DCCB] bg-[#FFFFFF] p-5 space-y-3">
+      <h3 className="text-base font-bold text-[#31372B]">{title}</h3>
       {sections.length === 0 ? (
-        <p className="text-xs text-[#60738F]">No saved versions to compare yet.</p>
+        <p className="text-xs text-[#5E6556]">No saved versions to compare yet.</p>
       ) : (
         <div className="space-y-2.5">
           {sections.map((sec) => (
-            <div key={sec.section} className="rounded-2xl border border-[#DCEAF5] bg-[#F8FBFF] p-3.5 text-xs space-y-2">
+            <div key={sec.section} className="rounded-2xl border border-[#E2DCCB] bg-[#FAF7EE] p-3.5 text-xs space-y-2">
               <div className="flex items-center justify-between gap-2">
-                <span className="font-semibold text-[#102449]">{sec.section}</span>
+                <span className="font-semibold text-[#31372B]">{sec.section}</span>
                 <span
                   className={`rounded-full px-2 py-0.5 font-semibold border ${
                     sec.change_type === "ADDED"
-                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      ? "bg-[#EAEBE0] text-[#28301F] border-[#C1C6B0]"
                       : sec.change_type === "REMOVED"
-                        ? "bg-red-50 text-red-700 border-red-200"
+                        ? "bg-[#F3EAE6] text-[#693A32] border-[#DEC3BA]"
                         : sec.change_type === "MODIFIED"
-                          ? "bg-amber-50 text-amber-700 border-amber-200"
-                          : "bg-slate-100 text-[#60738F] border-slate-200"
+                          ? "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]"
+                          : "bg-[#F4F1E8] text-[#5E6556] border-[#E2DCCB]"
                   }`}
                 >
                   {sec.change_type}
@@ -37,20 +37,20 @@ function SectionDiffList({ title, sections }: { title: string; sections: Section
               </div>
               {(sec.added_items.length > 0 || sec.removed_items.length > 0) && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                  <div className="rounded-xl bg-white p-2.5 border border-[#DCEAF5]">
-                    <div className="font-semibold text-red-700 mb-1">Removed / Previous</div>
+                  <div className="rounded-xl bg-[#FFFFFF] p-2.5 border border-[#E2DCCB]">
+                    <div className="font-semibold text-[#693A32] mb-1">Removed / Previous</div>
                     {sec.removed_items.length === 0 ? (
-                      <span className="text-[#60738F]">None</span>
+                      <span className="text-[#5E6556]">None</span>
                     ) : (
-                      sec.removed_items.map((x, i) => <div key={i} className="text-red-700">- {x}</div>)
+                      sec.removed_items.map((x, i) => <div key={i} className="text-[#693A32]">- {x}</div>)
                     )}
                   </div>
-                  <div className="rounded-xl bg-white p-2.5 border border-[#DCEAF5]">
-                    <div className="font-semibold text-emerald-700 mb-1">Added / Current</div>
+                  <div className="rounded-xl bg-[#FFFFFF] p-2.5 border border-[#E2DCCB]">
+                    <div className="font-semibold text-[#28301F] mb-1">Added / Current</div>
                     {sec.added_items.length === 0 ? (
-                      <span className="text-[#60738F]">None</span>
+                      <span className="text-[#5E6556]">None</span>
                     ) : (
-                      sec.added_items.map((x, i) => <div key={i} className="text-emerald-700">+ {x}</div>)
+                      sec.added_items.map((x, i) => <div key={i} className="text-[#28301F]">+ {x}</div>)
                     )}
                   </div>
                 </div>
@@ -150,8 +150,8 @@ export default function CompareAndImpactPage() {
     <AppShell projectId={projectId} projectTitle={project?.title}>
       <div className="space-y-8">
         <div>
-          <h1 className="text-2xl font-bold text-[#102449]">Version Comparison &amp; Change Impact Analysis</h1>
-          <p className="text-sm text-[#60738F]">
+          <h1 className="text-2xl font-bold text-[#31372B]">Version Comparison &amp; Change Impact Analysis</h1>
+          <p className="text-sm text-[#5E6556]">
             Compare requirement, brief, scope, and proposal versions side-by-side and simulate dependency-aware requirement changes without inventing cost or effort estimates.
           </p>
         </div>
@@ -160,68 +160,68 @@ export default function CompareAndImpactPage() {
         <SuccessBanner message={notice} onDismiss={() => setNotice(null)} />
 
         {/* Change Impact Analyzer */}
-        <form onSubmit={handleRunImpact} className="rounded-3xl border border-[#DCEAF5] bg-white p-6 shadow-xs space-y-4">
+        <form onSubmit={handleRunImpact} className="rounded-3xl border border-[#E2DCCB] bg-[#FFFFFF] p-6 shadow-xs space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-base font-bold text-[#102449] flex items-center gap-2">
-              <Sparkles className="w-4 h-4 text-[#087E98]" /> Requirement Change Impact Analyzer
+            <h2 className="text-base font-bold text-[#31372B] flex items-center gap-2">
+              <Sparkles className="w-4 h-4 text-[#31372B]" /> Requirement Change Impact Analyzer
             </h2>
-            <span className="rounded-full bg-amber-50 border border-amber-200 px-3 py-0.5 text-[11px] font-semibold text-amber-800">
+            <span className="rounded-full bg-[#F4EFE0] border border-[#DCD0B2] px-3 py-0.5 text-[11px] font-semibold text-[#5C4E32]">
               Effort: Requires human estimation
             </span>
           </div>
-          <p className="text-xs text-[#60738F]">
+          <p className="text-xs text-[#5E6556]">
             Modify the request below (for example: changing &ldquo;five pages&rdquo; to &ldquo;ten pages&rdquo;) to inspect impacted Brief, Scope, and Proposal sections.
           </p>
           <textarea
             rows={4}
             value={updatedRequest}
             onChange={(e) => setUpdatedRequest(e.target.value)}
-            className="w-full rounded-2xl border border-[#DCEAF5] bg-[#F8FBFF] p-3.5 text-sm text-[#102449] focus:border-[#06C8D8] focus:outline-none"
+            className="w-full rounded-2xl border border-[#D6CFBC] bg-[#FAF7EE]/60 p-3.5 text-sm text-[#31372B] focus:border-[#31372B] focus:bg-[#FFFFFF] focus:outline-none"
           />
           <button
             type="submit"
             disabled={runningImpact}
-            className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-5 py-2.5 text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
+            className="inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] shadow-sm disabled:opacity-50"
           >
             {runningImpact ? <Loader2 className="w-4 h-4 animate-spin" /> : <GitCompare className="w-4 h-4" />}
             Run Change Impact Analysis
           </button>
 
           {impacts.length > 0 && (
-            <div className="space-y-3 pt-2 border-t border-[#DCEAF5]">
+            <div className="space-y-3 pt-2 border-t border-[#E2DCCB]">
               {impacts.slice(0, 3).map((rec) => (
-                <div key={rec.id} className="rounded-2xl border border-[#DCEAF5] bg-[#F8FBFF] p-4 space-y-3 text-xs">
+                <div key={rec.id} className="rounded-2xl border border-[#E2DCCB] bg-[#FAF7EE] p-4 space-y-3 text-xs">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <span className="font-bold text-[#102449]">{rec.summary.overview}</span>
-                    <span className="text-[#60738F]">{new Date(rec.created_at).toLocaleString()}</span>
+                    <span className="font-bold text-[#31372B]">{rec.summary.overview}</span>
+                    <span className="text-[#5E6556]">{new Date(rec.created_at).toLocaleString()}</span>
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <div className="rounded-xl bg-white p-3 border border-[#DCEAF5]">
-                      <div className="font-semibold text-[#087E98] mb-1">Affected Brief Sections</div>
-                      <div>{rec.summary.affected_brief_sections.join(", ") || "None"}</div>
+                    <div className="rounded-xl bg-[#FFFFFF] p-3 border border-[#E2DCCB]">
+                      <div className="font-semibold text-[#31372B] mb-1">Affected Brief Sections</div>
+                      <div className="text-[#5E6556]">{rec.summary.affected_brief_sections.join(", ") || "None"}</div>
                     </div>
-                    <div className="rounded-xl bg-white p-3 border border-[#DCEAF5]">
-                      <div className="font-semibold text-[#087E98] mb-1">Affected Scope Areas</div>
-                      <div>{rec.summary.affected_scope_areas.join(", ") || "None"}</div>
+                    <div className="rounded-xl bg-[#FFFFFF] p-3 border border-[#E2DCCB]">
+                      <div className="font-semibold text-[#31372B] mb-1">Affected Scope Areas</div>
+                      <div className="text-[#5E6556]">{rec.summary.affected_scope_areas.join(", ") || "None"}</div>
                     </div>
-                    <div className="rounded-xl bg-white p-3 border border-[#DCEAF5]">
-                      <div className="font-semibold text-[#087E98] mb-1">Proposal Sections Needing Revision</div>
-                      <div>{rec.summary.affected_proposal_sections.join(", ") || "None"}</div>
+                    <div className="rounded-xl bg-[#FFFFFF] p-3 border border-[#E2DCCB]">
+                      <div className="font-semibold text-[#31372B] mb-1">Proposal Sections Needing Revision</div>
+                      <div className="text-[#5E6556]">{rec.summary.affected_proposal_sections.join(", ") || "None"}</div>
                     </div>
                   </div>
                   {rec.summary.items.map((item, idx) => (
-                    <div key={`${rec.id}-${idx}`} className="rounded-xl bg-white p-3 border border-[#DCEAF5] space-y-1">
+                    <div key={`${rec.id}-${idx}`} className="rounded-xl bg-[#FFFFFF] p-3 border border-[#E2DCCB] space-y-1">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-semibold text-[#087E98]">{item.code}</span>
-                        <span className="rounded-md bg-amber-50 border border-amber-200 px-2 py-0.5 font-semibold text-amber-800">
+                        <span className="font-mono font-semibold text-[#31372B]">{item.code}</span>
+                        <span className="rounded-md bg-[#F4EFE0] border border-[#DCD0B2] px-2 py-0.5 font-semibold text-[#5C4E32]">
                           {item.change_type}
                         </span>
-                        <span className="font-semibold text-[#102449]">{item.title}</span>
+                        <span className="font-semibold text-[#31372B]">{item.title}</span>
                       </div>
-                      {item.original_summary && <div className="text-red-700">Original: {item.original_summary}</div>}
-                      {item.updated_summary && <div className="text-emerald-700">Updated: {item.updated_summary}</div>}
-                      <div className="text-[#60738F]">
-                        Workload Impact: <strong>{item.workload_impact}</strong> · Client Approval &amp; Human Review Required
+                      {item.original_summary && <div className="text-[#693A32]">Original: {item.original_summary}</div>}
+                      {item.updated_summary && <div className="text-[#28301F]">Updated: {item.updated_summary}</div>}
+                      <div className="text-[#5E6556]">
+                        Workload Impact: <strong className="text-[#31372B]">{item.workload_impact}</strong> · Client Approval &amp; Human Review Required
                       </div>
                     </div>
                   ))}
@@ -232,17 +232,17 @@ export default function CompareAndImpactPage() {
         </form>
 
         {/* Requirement Snapshot Comparison */}
-        <section className="rounded-3xl border border-[#DCEAF5] bg-white p-6 shadow-xs space-y-4">
+        <section className="rounded-3xl border border-[#E2DCCB] bg-[#FFFFFF] p-6 shadow-xs space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-            <h2 className="text-base font-bold text-[#102449] flex items-center gap-2">
-              <GitCompare className="w-4 h-4 text-[#087E98]" /> Requirement Version Comparison
+            <h2 className="text-base font-bold text-[#31372B] flex items-center gap-2">
+              <GitCompare className="w-4 h-4 text-[#31372B]" /> Requirement Version Comparison
             </h2>
             {compare && compare.requirement_versions.length > 0 && (
               <div className="flex flex-wrap items-center gap-2 text-xs">
                 <select
                   value={fromVer ?? compare.from_req_version ?? ""}
                   onChange={(e) => handleVersionChange(Number(e.target.value), toVer ?? compare.to_req_version ?? undefined)}
-                  className="rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5"
+                  className="rounded-xl border border-[#D6CFBC] bg-[#FAF7EE] px-3 py-1.5 text-[#31372B]"
                 >
                   {compare.requirement_versions.map((rv) => (
                     <option key={rv.id} value={rv.version_number}>
@@ -250,11 +250,11 @@ export default function CompareAndImpactPage() {
                     </option>
                   ))}
                 </select>
-                <span className="text-[#60738F]">→</span>
+                <span className="text-[#5E6556]">→</span>
                 <select
                   value={toVer ?? compare.to_req_version ?? ""}
                   onChange={(e) => handleVersionChange(fromVer ?? compare.from_req_version ?? undefined, Number(e.target.value))}
-                  className="rounded-xl border border-[#DCEAF5] bg-[#F8FBFF] px-3 py-1.5"
+                  className="rounded-xl border border-[#D6CFBC] bg-[#FAF7EE] px-3 py-1.5 text-[#31372B]"
                 >
                   {compare.requirement_versions.map((rv) => (
                     <option key={rv.id} value={rv.version_number}>
@@ -269,29 +269,29 @@ export default function CompareAndImpactPage() {
           {compare && (
             <>
               <div className="grid grid-cols-2 sm:grid-cols-6 gap-2.5 text-center text-xs">
-                <div className="rounded-xl bg-emerald-50 border border-emerald-200 p-3">
-                  <div className="text-lg font-bold text-emerald-700">{compare.added_requirements.length}</div>
-                  <div className="text-emerald-800">Added</div>
+                <div className="rounded-xl bg-[#EAEBE0] border border-[#C1C6B0] p-3">
+                  <div className="text-lg font-bold text-[#28301F]">{compare.added_requirements.length}</div>
+                  <div className="text-[#28301F]">Added</div>
                 </div>
-                <div className="rounded-xl bg-red-50 border border-red-200 p-3">
-                  <div className="text-lg font-bold text-red-700">{compare.removed_requirements.length}</div>
-                  <div className="text-red-800">Removed</div>
+                <div className="rounded-xl bg-[#F3EAE6] border border-[#DEC3BA] p-3">
+                  <div className="text-lg font-bold text-[#693A32]">{compare.removed_requirements.length}</div>
+                  <div className="text-[#693A32]">Removed</div>
                 </div>
-                <div className="rounded-xl bg-amber-50 border border-amber-200 p-3">
-                  <div className="text-lg font-bold text-amber-700">{compare.modified_requirements.length}</div>
-                  <div className="text-amber-800">Modified</div>
+                <div className="rounded-xl bg-[#F4EFE0] border border-[#DCD0B2] p-3">
+                  <div className="text-lg font-bold text-[#5C4E32]">{compare.modified_requirements.length}</div>
+                  <div className="text-[#5C4E32]">Modified</div>
                 </div>
-                <div className="rounded-xl bg-slate-50 border border-slate-200 p-3">
-                  <div className="text-lg font-bold text-[#102449]">{compare.unchanged_requirements.length}</div>
-                  <div className="text-[#60738F]">Unchanged</div>
+                <div className="rounded-xl bg-[#FAF7EE] border border-[#E2DCCB] p-3">
+                  <div className="text-lg font-bold text-[#31372B]">{compare.unchanged_requirements.length}</div>
+                  <div className="text-[#5E6556]">Unchanged</div>
                 </div>
-                <div className="rounded-xl bg-cyan-50 border border-cyan-200 p-3">
-                  <div className="text-lg font-bold text-[#087E98]">{compare.resolved_ambiguities.length}</div>
-                  <div className="text-[#087E98]">Resolved</div>
+                <div className="rounded-xl bg-[#ECE9DF] border border-[#CEC9B6] p-3">
+                  <div className="text-lg font-bold text-[#31372B]">{compare.resolved_ambiguities.length}</div>
+                  <div className="text-[#31372B]">Resolved</div>
                 </div>
-                <div className="rounded-xl bg-red-50 border border-red-200 p-3">
-                  <div className="text-lg font-bold text-red-700">{compare.newly_introduced_conflicts.length}</div>
-                  <div className="text-red-800">New Conflicts</div>
+                <div className="rounded-xl bg-[#F3EAE6] border border-[#DEC3BA] p-3">
+                  <div className="text-lg font-bold text-[#693A32]">{compare.newly_introduced_conflicts.length}</div>
+                  <div className="text-[#693A32]">New Conflicts</div>
                 </div>
               </div>
 
@@ -301,32 +301,32 @@ export default function CompareAndImpactPage() {
                   ...compare.removed_requirements,
                   ...compare.modified_requirements,
                 ].map((d) => (
-                  <div key={`${d.code}-${d.change_type}`} className="rounded-2xl border border-[#DCEAF5] bg-[#F8FBFF] p-4 text-xs space-y-2">
+                  <div key={`${d.code}-${d.change_type}`} className="rounded-2xl border border-[#E2DCCB] bg-[#FAF7EE] p-4 text-xs space-y-2">
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-center gap-2">
-                        <span className="font-mono font-semibold text-[#087E98]">{d.code}</span>
+                        <span className="font-mono font-semibold text-[#31372B]">{d.code}</span>
                         <span
                           className={`rounded-full px-2 py-0.5 font-semibold border ${
                             d.change_type === "ADDED"
-                              ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                              ? "bg-[#EAEBE0] text-[#28301F] border-[#C1C6B0]"
                               : d.change_type === "REMOVED"
-                                ? "bg-red-50 text-red-700 border-red-200"
-                                : "bg-amber-50 text-amber-700 border-amber-200"
+                                ? "bg-[#F3EAE6] text-[#693A32] border-[#DEC3BA]"
+                                : "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]"
                           }`}
                         >
                           {d.change_type}
                         </span>
                         {d.resolved_ambiguity && (
-                          <span className="rounded-full bg-cyan-50 border border-cyan-200 px-2 py-0.5 font-semibold text-[#087E98]">
+                          <span className="rounded-full bg-[#ECE9DF] border border-[#CEC9B6] px-2 py-0.5 font-semibold text-[#31372B]">
                             Ambiguity Resolved
                           </span>
                         )}
                         {d.newly_introduced_conflict && (
-                          <span className="inline-flex items-center gap-1 rounded-full bg-red-50 border border-red-200 px-2 py-0.5 font-semibold text-red-700">
+                          <span className="inline-flex items-center gap-1 rounded-full bg-[#F3EAE6] border border-[#DEC3BA] px-2 py-0.5 font-semibold text-[#693A32]">
                             <ShieldAlert className="w-3 h-3" /> Conflict Introduced
                           </span>
                         )}
-                        <strong className="text-sm text-[#102449]">{d.title}</strong>
+                        <strong className="text-sm text-[#31372B]">{d.title}</strong>
                       </div>
                       {d.source_evidence && (
                         <button
@@ -334,7 +334,7 @@ export default function CompareAndImpactPage() {
                           onClick={() =>
                             setExpandedEvidence((prev) => ({ ...prev, [d.code]: !prev[d.code] }))
                           }
-                          className="rounded-lg border border-[#DCEAF5] bg-white px-2.5 py-1 font-medium text-[#087E98]"
+                          className="rounded-lg border border-[#D6CFBC] bg-[#FFFFFF] px-2.5 py-1 font-medium text-[#31372B] hover:border-[#31372B]"
                         >
                           {expandedEvidence[d.code] ? "Hide Evidence" : "Source Evidence"}
                         </button>
@@ -343,19 +343,19 @@ export default function CompareAndImpactPage() {
 
                     {d.changed_fields.length > 0 && d.previous && d.current && (
                       <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                        <div className="rounded-xl bg-white p-3 border border-[#DCEAF5]">
-                          <div className="font-semibold text-[#60738F] mb-1">Previous ({String(d.previous.status)})</div>
-                          <div>{String(d.previous.description || "")}</div>
+                        <div className="rounded-xl bg-[#FFFFFF] p-3 border border-[#E2DCCB]">
+                          <div className="font-semibold text-[#5E6556] mb-1">Previous ({String(d.previous.status)})</div>
+                          <div className="text-[#31372B]">{String(d.previous.description || "")}</div>
                         </div>
-                        <div className="rounded-xl bg-white p-3 border border-[#DCEAF5]">
-                          <div className="font-semibold text-[#087E98] mb-1">Current ({String(d.current.status)})</div>
-                          <div>{String(d.current.description || "")}</div>
+                        <div className="rounded-xl bg-[#FFFFFF] p-3 border border-[#E2DCCB]">
+                          <div className="font-semibold text-[#31372B] mb-1">Current ({String(d.current.status)})</div>
+                          <div className="text-[#31372B]">{String(d.current.description || "")}</div>
                         </div>
                       </div>
                     )}
 
                     {expandedEvidence[d.code] && d.source_evidence && (
-                      <div className="rounded-xl bg-white p-3 border border-[#BDEFF5] italic text-[#102449]">
+                      <div className="rounded-xl bg-[#FFFFFF] p-3 border border-[#D6CFBC] italic text-[#31372B]">
                         Original Source Evidence: &ldquo;{d.source_evidence}&rdquo;
                       </div>
                     )}
@@ -366,8 +366,8 @@ export default function CompareAndImpactPage() {
                   compare.removed_requirements.length +
                   compare.modified_requirements.length ===
                   0 && (
-                  <div className="rounded-2xl border border-dashed border-[#DCEAF5] p-6 text-center text-xs text-[#60738F] flex items-center justify-center gap-2">
-                    <AlertTriangle className="w-4 h-4 text-[#087E98]" />
+                  <div className="rounded-2xl border border-dashed border-[#D6CFBC] p-6 text-center text-xs text-[#5E6556] flex items-center justify-center gap-2">
+                    <AlertTriangle className="w-4 h-4 text-[#31372B]" />
                     No requirement differences between selected versions yet. Edit a requirement or validate client answers to generate v2.
                   </div>
                 )}

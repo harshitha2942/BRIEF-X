@@ -69,11 +69,11 @@
 @keyframes brStackShadowPulse {
   0%,
   100% {
-    opacity: 0.75;
+    opacity: 0.7;
     transform: scaleX(1);
   }
   50% {
-    opacity: 0.45;
+    opacity: 0.42;
     transform: scaleX(0.92);
   }
 }
@@ -89,23 +89,26 @@
 .br-teal-gradient-text {
   background-image: linear-gradient(
     105deg,
-    #007c91 0%,
-    #00afc0 40%,
-    #008c9e 70%,
-    #007c91 100%
+    #23281f 0%,
+    #525949 42%,
+    #31372b 72%,
+    #23281f 100%
   );
   background-size: 220% auto;
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+  border-bottom: 2px solid rgba(49, 55, 43, 0.25);
   animation: brTealGradientShift 7s ease-in-out infinite;
 }
 
 .br-hero-light-a {
   background: radial-gradient(
     circle at 30% 35%,
-    rgba(255, 255, 255, 0.55) 0%,
-    rgba(0, 175, 192, 0.14) 44%,
+    rgba(255, 255, 255, 0.72) 0%,
+    rgba(49, 55, 43, 0.05) 46%,
     transparent 72%
   );
   animation: brHeroLightDriftA 14s ease-in-out infinite alternate;
@@ -115,8 +118,8 @@
 .br-hero-light-b {
   background: radial-gradient(
     circle at 72% 65%,
-    rgba(0, 175, 192, 0.16) 0%,
-    rgba(255, 255, 255, 0.36) 40%,
+    rgba(49, 55, 43, 0.06) 0%,
+    rgba(255, 255, 255, 0.52) 40%,
     transparent 70%
   );
   animation: brHeroLightDriftB 17s ease-in-out infinite alternate;
@@ -191,32 +194,33 @@
 /* --- Tactile 3D Press Buttons --- */
 .br-btn-3d-primary {
   box-shadow:
-    0 4px 0 #005d6d,
-    0 12px 24px -10px rgba(0, 124, 145, 0.45);
+    0 4px 0 #1c2018,
+    0 12px 24px -10px rgba(49, 55, 43, 0.38);
   transition:
     transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1),
+    background-color 0.18s ease,
     opacity 0.18s ease;
 }
 
 .br-btn-3d-primary:hover {
   transform: translate3d(0, -2px, 0);
   box-shadow:
-    0 6px 0 #005d6d,
-    0 16px 28px -10px rgba(0, 124, 145, 0.55);
+    0 6px 0 #1c2018,
+    0 16px 28px -10px rgba(49, 55, 43, 0.48);
 }
 
 .br-btn-3d-primary:active {
   transform: translate3d(0, 3px, 0);
   box-shadow:
-    0 1px 0 #005d6d,
-    0 6px 12px -8px rgba(0, 124, 145, 0.4);
+    0 1px 0 #1c2018,
+    0 6px 12px -8px rgba(49, 55, 43, 0.34);
 }
 
 .br-btn-3d-secondary {
   box-shadow:
-    0 4px 0 #b8d3e3,
-    0 10px 20px -12px rgba(16, 39, 70, 0.18);
+    0 4px 0 #d5cfbc,
+    0 10px 20px -12px rgba(49, 55, 43, 0.16);
   transition:
     transform 0.18s cubic-bezier(0.22, 1, 0.36, 1),
     box-shadow 0.18s cubic-bezier(0.22, 1, 0.36, 1),
@@ -226,17 +230,17 @@
 
 .br-btn-3d-secondary:hover {
   transform: translate3d(0, -2px, 0);
-  border-color: #008c9e;
+  border-color: #31372b;
   box-shadow:
-    0 6px 0 #9ec9dc,
-    0 14px 24px -12px rgba(16, 39, 70, 0.24);
+    0 6px 0 #bfb8a2,
+    0 14px 24px -12px rgba(49, 55, 43, 0.22);
 }
 
 .br-btn-3d-secondary:active {
   transform: translate3d(0, 3px, 0);
   box-shadow:
-    0 1px 0 #b8d3e3,
-    0 4px 10px -8px rgba(16, 39, 70, 0.16);
+    0 1px 0 #d5cfbc,
+    0 4px 10px -8px rgba(49, 55, 43, 0.14);
 }
 
 /* --- Feature Cards: Scroll Reveal, Layered Depth Edge & 3D Hover Tilt --- */
@@ -264,8 +268,8 @@
   position: absolute;
   inset: 0;
   border-radius: 1rem;
-  background: linear-gradient(135deg, #cde7f0 0%, #b7d7e6 100%);
-  border: 1px solid #b5d5e4;
+  background: linear-gradient(135deg, #ebe5d3 0%, #dcd4be 100%);
+  border: 1px solid #d2cab3;
   transform: translate3d(5px, 6px, -1px);
   transition: transform 0.24s cubic-bezier(0.22, 1, 0.36, 1);
   pointer-events: none;
@@ -285,8 +289,8 @@
 }
 
 .br-card-3d-wrap:hover .br-card-3d {
-  border-color: #8cc9da;
-  box-shadow: 0 20px 36px -20px rgba(16, 39, 70, 0.28);
+  border-color: #9ea392;
+  box-shadow: 0 20px 36px -20px rgba(49, 55, 43, 0.24);
   transform: rotateX(var(--card-rx, 0deg)) rotateY(var(--card-ry, 0deg))
     translate3d(0, -4px, 6px);
 }
@@ -295,7 +299,6 @@
   transform: translate3d(8px, 10px, -1px);
 }
 
-/* Disable 3D tilt on touch / smaller viewports */
 @media (hover: none), (pointer: coarse), (max-width: 1023px) {
   .br-stack-tilt {
     transform: rotateX(3deg) rotateY(-4deg) !important;
@@ -306,7 +309,6 @@
   }
 }
 
-/* Respect prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   .br-hero-enter,
   .br-block-reveal,
@@ -321,7 +323,7 @@
   }
 
   .br-teal-gradient-text {
-    color: #008c9e;
+    color: #31372b;
     background: none;
   }
 

@@ -14,7 +14,7 @@ const FEATURE_CARDS = [
     description:
       "Confirmed, Missing, Unclear, and Conflicting requirements linked directly to source text.",
     Icon: SearchCheck,
-    iconColor: "text-[#008C9E]",
+    iconColor: "text-[#31372B]",
     revealDelay: "0ms",
   },
   {
@@ -22,7 +22,7 @@ const FEATURE_CARDS = [
     description:
       "Rule-based completeness scoring, duplicate checks, and human review workflows.",
     Icon: CheckCircle2,
-    iconColor: "text-[#7138E8]",
+    iconColor: "text-[#31372B]",
     revealDelay: "90ms",
   },
   {
@@ -30,7 +30,7 @@ const FEATURE_CARDS = [
     description:
       "Separates Included, Excluded, and AI-suggested Additional Requirements cleanly.",
     Icon: Layers,
-    iconColor: "text-[#008C9E]",
+    iconColor: "text-[#31372B]",
     revealDelay: "180ms",
   },
   {
@@ -38,7 +38,7 @@ const FEATURE_CARDS = [
     description:
       "Editable briefs, 15-section client proposals, version history, and PDF/DOCX downloads.",
     Icon: FileText,
-    iconColor: "text-[#10B981]",
+    iconColor: "text-[#31372B]",
     revealDelay: "270ms",
   },
 ] as const;
@@ -110,15 +110,15 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-[#E8F2FA] text-[#102746] flex flex-col overflow-x-hidden">
-      <header className="border-b border-[#C5DCE8] bg-[#FFFFFF]/90 backdrop-blur-md">
+    <div className="min-h-screen bg-[#FAF7EE] text-[#31372B] flex flex-col overflow-x-hidden">
+      <header className="border-b border-[#E2DCCB] bg-[#FAF7EE]/92 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
           <BriefReadyLogo variant="light-bg" />
           <div className="flex items-center gap-2.5 sm:gap-3">
             {user ? (
               <Link
                 href="/dashboard"
-                className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-4 py-2 text-sm font-semibold text-[#FAF7EE] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31372B]"
               >
                 Open Workspace{" "}
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -127,13 +127,13 @@ export default function HomePage() {
               <>
                 <Link
                   href="/login"
-                  className="br-btn-3d-secondary rounded-xl border border-[#C5DCE8] bg-[#FFFFFF] px-3.5 sm:px-4 py-2 text-sm font-medium text-[#40566F] hover:text-[#102746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                  className="br-btn-3d-secondary rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-3.5 sm:px-4 py-2 text-sm font-medium text-[#31372B] hover:text-[#23281F] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31372B]"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/signup"
-                  className="br-btn-3d-primary rounded-xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-3.5 sm:px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                  className="br-btn-3d-primary rounded-xl bg-[#31372B] hover:bg-[#23281F] px-3.5 sm:px-4 py-2 text-sm font-semibold text-[#FAF7EE] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31372B]"
                 >
                   Sign Up
                 </Link>
@@ -147,10 +147,10 @@ export default function HomePage() {
         <section
           onPointerMove={handleHeroPointerMove}
           onPointerLeave={handleHeroPointerLeave}
-          className="br-hero-enter relative overflow-hidden rounded-3xl border border-[#FFFFFF]/80 bg-gradient-to-br from-[#E0F1F7]/95 via-[#D9EEF5]/90 to-[#CBEAF0]/95 p-6 sm:p-10 md:p-12 backdrop-blur-md shadow-[0_24px_60px_-22px_rgba(16,39,70,0.22),0_10px_24px_-12px_rgba(0,140,158,0.14),inset_0_1px_0_rgba(255,255,255,0.85)]"
+          className="br-hero-enter relative overflow-hidden rounded-3xl border border-[#DFD9C7] bg-gradient-to-br from-[#FFFFFF] via-[#FAF7EE] to-[#EFE9D8] p-6 sm:p-10 md:p-12 backdrop-blur-md shadow-[0_24px_60px_-22px_rgba(49,55,43,0.16),0_10px_24px_-12px_rgba(49,55,43,0.08),inset_0_1px_0_rgba(255,255,255,0.9)]"
         >
           <div
-            className="pointer-events-none absolute inset-0 rounded-3xl bg-[#FFFFFF]/20"
+            className="pointer-events-none absolute inset-0 rounded-3xl bg-[#FFFFFF]/25"
             aria-hidden="true"
           />
           <div
@@ -166,15 +166,15 @@ export default function HomePage() {
             {/* Left Column: Text + Tactile 3D Buttons */}
             <div className="lg:col-span-7 space-y-5">
               <span
-                className="br-block-reveal inline-flex items-center gap-2 rounded-full border border-[#C5DCE8] bg-[#FFFFFF]/90 px-3.5 py-1 text-xs font-semibold text-[#008C9E] shadow-[0_4px_12px_-6px_rgba(16,39,70,0.16)]"
+                className="br-block-reveal inline-flex items-center gap-2 rounded-full border border-[#31372B]/15 bg-[#31372B] px-3.5 py-1 text-xs font-semibold text-[#FAF7EE] shadow-[0_4px_12px_-6px_rgba(49,55,43,0.28)]"
                 style={{ animationDelay: "60ms" }}
               >
-                <Sparkles className="w-3.5 h-3.5 text-[#008C9E]" />
+                <Sparkles className="w-3.5 h-3.5 text-[#FAF7EE]" />
                 AI-Powered Project Brief Generator
               </span>
 
               <h1
-                className="br-block-reveal text-3xl sm:text-4xl lg:text-[3.1rem] font-bold tracking-tight leading-[1.1] text-[#102746]"
+                className="br-block-reveal text-3xl sm:text-4xl lg:text-[3.1rem] font-bold tracking-tight leading-[1.1] text-[#31372B]"
                 style={{ animationDelay: "140ms" }}
               >
                 Turn vague ideas into{" "}
@@ -183,7 +183,7 @@ export default function HomePage() {
               </h1>
 
               <p
-                className="br-block-reveal text-sm sm:text-base lg:text-lg text-[#40566F] leading-relaxed max-w-2xl"
+                className="br-block-reveal text-sm sm:text-base lg:text-lg text-[#5E6556] leading-relaxed max-w-2xl"
                 style={{ animationDelay: "220ms" }}
               >
                 BriefReady extracts requirements with verbatim source evidence, identifies gaps and
@@ -197,14 +197,14 @@ export default function HomePage() {
               >
                 <Link
                   href={user ? "/projects/new" : "/signup"}
-                  className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-5 sm:px-6 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                  className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-2xl bg-[#31372B] hover:bg-[#23281F] px-5 sm:px-6 py-3 text-sm font-semibold text-[#FAF7EE] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31372B]"
                 >
                   Start Creating Project Briefs
                   <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </Link>
                 <Link
                   href={user ? "/dashboard" : "/login"}
-                  className="br-btn-3d-secondary inline-flex items-center gap-2 rounded-2xl border border-[#C5DCE8] bg-[#FFFFFF] px-5 sm:px-6 py-3 text-sm font-semibold text-[#102746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                  className="br-btn-3d-secondary inline-flex items-center gap-2 rounded-2xl border border-[#D6CFBC] bg-[#FFFFFF] px-5 sm:px-6 py-3 text-sm font-semibold text-[#31372B] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#31372B]"
                 >
                   Open Workspace
                 </Link>
@@ -232,18 +232,42 @@ export default function HomePage() {
                 onPointerLeave={handleCardPointerLeave}
               >
                 <div className="br-card-depth-edge" aria-hidden="true" />
-                <div className="br-card-3d rounded-2xl border border-[#C5DCE8] bg-[#FFFFFF] p-6 shadow-[0_12px_28px_-16px_rgba(16,39,70,0.18)] space-y-2.5">
-                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1F7FF] border border-[#DCEAF5]">
+                <div className="br-card-3d rounded-2xl border border-[#DFD9C7] bg-[#FFFFFF] p-6 shadow-[0_12px_28px_-16px_rgba(49,55,43,0.14)] space-y-2.5">
+                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#FAF7EE] border border-[#E2DCCB]">
                     <Icon className={`w-5 h-5 ${iconColor}`} />
                   </div>
-                  <h2 className="font-semibold text-base text-[#102746]">{title}</h2>
-                  <p className="text-xs text-[#40566F] leading-relaxed">{description}</p>
+                  <h2 className="font-semibold text-base text-[#31372B]">{title}</h2>
+                  <p className="text-xs text-[#5E6556] leading-relaxed">{description}</p>
                 </div>
               </div>
             </div>
           ))}
         </div>
       </main>
+
+      <footer className="bg-[#31372B] text-[#FAF7EE] border-t border-[#252A20]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 py-5 flex flex-col sm:flex-row items-center justify-between gap-3 text-xs">
+          <div className="flex items-center gap-2 text-[#D5D0BE]">
+            <span className="font-semibold text-[#FAF7EE]">BriefReady</span>
+            <span>•</span>
+            <span>Plan • Analyze • Deliver</span>
+          </div>
+          <div className="flex items-center gap-4 text-[#D5D0BE]">
+            <Link href="/login" className="hover:text-[#FAF7EE] transition">
+              Sign In
+            </Link>
+            <Link href="/signup" className="hover:text-[#FAF7EE] transition">
+              Sign Up
+            </Link>
+            <Link
+              href={user ? "/dashboard" : "/login"}
+              className="font-semibold text-[#FAF7EE] hover:underline"
+            >
+              Open Workspace
+            </Link>
+          </div>
+        </div>
+      </footer>
     </div>
   );
 }

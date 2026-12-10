@@ -109,8 +109,8 @@ export default function ClarificationsPage() {
       <div className="space-y-6">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-[#102449]">Clarification Questions</h1>
-            <p className="text-sm text-[#60738F]">
+            <h1 className="text-2xl font-bold text-[#31372B]">Clarification Questions</h1>
+            <p className="text-sm text-[#5E6556]">
               Prioritized by scope, cost, dependency, and delivery impact. Answer questions and re-run validation to update requirement statuses.
             </p>
           </div>
@@ -119,7 +119,7 @@ export default function ClarificationsPage() {
               type="button"
               disabled={validating || questions.length === 0}
               onClick={handleRevalidate}
-              className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#06C8D8] to-[#087E98] px-4 py-2 text-xs sm:text-sm font-semibold text-white shadow-sm hover:opacity-95 disabled:opacity-50"
+              className="inline-flex items-center gap-2 rounded-xl bg-[#31372B] hover:bg-[#23281F] px-4 py-2 text-xs sm:text-sm font-semibold text-[#FAF7EE] shadow-sm transition disabled:opacity-50"
             >
               {validating ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
@@ -130,7 +130,7 @@ export default function ClarificationsPage() {
             </button>
             <Link
               href={`/projects/${projectId}/brief`}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-[#DCEAF5] bg-white px-4 py-2 text-xs sm:text-sm font-semibold text-[#102449] hover:border-[#06C8D8]"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#D6CFBC] bg-[#FFFFFF] px-4 py-2 text-xs sm:text-sm font-semibold text-[#31372B] hover:border-[#31372B]"
             >
               Generate Brief <ArrowRight className="w-4 h-4" />
             </Link>
@@ -148,8 +148,8 @@ export default function ClarificationsPage() {
               onClick={() => setFilter(st)}
               className={`rounded-xl px-3.5 py-1.5 text-xs font-semibold border transition ${
                 filter === st
-                  ? "border-[#06C8D8] bg-[#E6FAFC] text-[#087E98]"
-                  : "border-[#DCEAF5] bg-white text-[#60738F] hover:text-[#102449]"
+                  ? "border-[#31372B] bg-[#31372B] text-[#FAF7EE]"
+                  : "border-[#E2DCCB] bg-[#FFFFFF] text-[#5E6556] hover:border-[#31372B] hover:text-[#31372B]"
               }`}
             >
               {st}
@@ -158,7 +158,7 @@ export default function ClarificationsPage() {
         </div>
 
         {filtered.length === 0 ? (
-          <div className="rounded-2xl border border-dashed border-[#DCEAF5] bg-white p-10 text-center text-sm text-[#60738F]">
+          <div className="rounded-2xl border border-dashed border-[#D6CFBC] bg-[#FFFFFF] p-10 text-center text-sm text-[#5E6556]">
             No clarification questions match this filter.
           </div>
         ) : (

@@ -20,22 +20,22 @@ import type {
 export const RequirementStatusBadge = React.memo(function RequirementStatusBadge({ status }: { status: RequirementStatus }) {
   const styles: Record<RequirementStatus, { cls: string; icon: React.ReactNode; label: string }> = {
     CONFIRMED: {
-      cls: "bg-emerald-50 text-emerald-700 border-emerald-200",
+      cls: "bg-[#EAEBE0] text-[#28301F] border-[#C1C6B0]",
       icon: <CheckCircle2 className="w-3.5 h-3.5" />,
       label: "Confirmed",
     },
     MISSING: {
-      cls: "bg-amber-50 text-amber-700 border-amber-200",
+      cls: "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]",
       icon: <HelpCircle className="w-3.5 h-3.5" />,
       label: "Missing",
     },
     AMBIGUOUS: {
-      cls: "bg-cyan-50 text-[#087E98] border-cyan-200",
+      cls: "bg-[#ECE9DF] text-[#454C3D] border-[#CEC9B6]",
       icon: <AlertTriangle className="w-3.5 h-3.5" />,
       label: "Unclear",
     },
     CONFLICTING: {
-      cls: "bg-red-50 text-red-700 border-red-200",
+      cls: "bg-[#F3EAE6] text-[#693A32] border-[#DEC3BA]",
       icon: <ShieldAlert className="w-3.5 h-3.5" />,
       label: "Conflicting",
     },
@@ -53,10 +53,10 @@ export const RequirementStatusBadge = React.memo(function RequirementStatusBadge
 
 export const PriorityBadge = React.memo(function PriorityBadge({ priority }: { priority: QuestionPriority }) {
   const styles: Record<QuestionPriority, string> = {
-    CRITICAL: "bg-red-50 text-red-700 border-red-200",
-    HIGH: "bg-amber-50 text-amber-700 border-amber-200",
-    MEDIUM: "bg-cyan-50 text-[#087E98] border-cyan-200",
-    LOW: "bg-slate-100 text-[#60738F] border-slate-200",
+    CRITICAL: "bg-[#F3EAE6] text-[#693A32] border-[#DEC3BA]",
+    HIGH: "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]",
+    MEDIUM: "bg-[#ECE9DF] text-[#31372B] border-[#CEC9B6]",
+    LOW: "bg-[#F4F1E8] text-[#5E6556] border-[#E2DCCB]",
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-semibold border ${styles[priority]}`}>
@@ -67,10 +67,10 @@ export const PriorityBadge = React.memo(function PriorityBadge({ priority }: { p
 
 export const QuestionStatusBadge = React.memo(function QuestionStatusBadge({ status }: { status: QuestionStatus }) {
   const styles: Record<QuestionStatus, string> = {
-    OPEN: "bg-amber-50 text-amber-700 border-amber-200",
-    ANSWERED: "bg-cyan-50 text-[#087E98] border-cyan-200",
-    RESOLVED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    SKIPPED: "bg-slate-100 text-[#60738F] border-slate-200",
+    OPEN: "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]",
+    ANSWERED: "bg-[#ECE9DF] text-[#31372B] border-[#CEC9B6]",
+    RESOLVED: "bg-[#EAEBE0] text-[#28301F] border-[#C1C6B0]",
+    SKIPPED: "bg-[#F4F1E8] text-[#5E6556] border-[#E2DCCB]",
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${styles[status]}`}>
@@ -81,10 +81,10 @@ export const QuestionStatusBadge = React.memo(function QuestionStatusBadge({ sta
 
 export const ReviewStatusBadge = React.memo(function ReviewStatusBadge({ status }: { status: HumanReviewStatus }) {
   const styles: Record<HumanReviewStatus, string> = {
-    APPROVED: "bg-emerald-50 text-emerald-700 border-emerald-200",
-    REJECTED: "bg-red-50 text-red-700 border-red-200",
-    NEEDS_REVIEW: "bg-amber-50 text-amber-700 border-amber-200",
-    PENDING: "bg-slate-100 text-[#60738F] border-slate-200",
+    APPROVED: "bg-[#EAEBE0] text-[#28301F] border-[#C1C6B0]",
+    REJECTED: "bg-[#F3EAE6] text-[#693A32] border-[#DEC3BA]",
+    NEEDS_REVIEW: "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]",
+    PENDING: "bg-[#F4F1E8] text-[#5E6556] border-[#E2DCCB]",
   };
   return (
     <span className={`inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium border ${styles[status]}`}>
@@ -96,32 +96,32 @@ export const ReviewStatusBadge = React.memo(function ReviewStatusBadge({ status 
 export const ProjectStatusBadge = React.memo(function ProjectStatusBadge({ status }: { status: ProjectStatus }) {
   const map: Record<ProjectStatus, { cls: string; icon: React.ReactNode; label: string }> = {
     DRAFT: {
-      cls: "bg-amber-50 text-amber-700 border-amber-200",
+      cls: "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]",
       icon: <Clock className="w-3 h-3" />,
       label: "Pending Review",
     },
     ANALYZED: {
-      cls: "bg-purple-50 text-[#7138E8] border-purple-200",
+      cls: "bg-[#ECE9DF] text-[#31372B] border-[#CEC9B6]",
       icon: <Sparkles className="w-3 h-3" />,
       label: "In Progress",
     },
     NEEDS_CLARIFICATION: {
-      cls: "bg-orange-50 text-orange-700 border-orange-200",
+      cls: "bg-[#F4ECE0] text-[#61492C] border-[#DDD0B6]",
       icon: <FileWarning className="w-3 h-3" />,
       label: "Additional Documents Required",
     },
     VALIDATED: {
-      cls: "bg-emerald-50 text-[#10B981] border-emerald-200",
+      cls: "bg-[#EAEBE0] text-[#28301F] border-[#C1C6B0]",
       icon: <CheckCircle2 className="w-3 h-3" />,
       label: "Completed",
     },
     BRIEF_APPROVED: {
-      cls: "bg-emerald-50 text-[#10B981] border-emerald-200",
+      cls: "bg-[#31372B] text-[#FAF7EE] border-[#31372B]",
       icon: <CheckCircle2 className="w-3 h-3" />,
       label: "Completed",
     },
     ANALYSIS_FAILED: {
-      cls: "bg-red-50 text-red-700 border-red-200",
+      cls: "bg-[#F3EAE6] text-[#693A32] border-[#DEC3BA]",
       icon: <ShieldAlert className="w-3 h-3" />,
       label: "Failed",
     },
@@ -138,10 +138,10 @@ export const ProjectStatusBadge = React.memo(function ProjectStatusBadge({ statu
 export const BriefApprovalBadge = React.memo(function BriefApprovalBadge({ status }: { status: BriefApprovalStatus }) {
   const cls =
     status === "APPROVED"
-      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+      ? "bg-[#31372B] text-[#FAF7EE] border-[#31372B]"
       : status === "PENDING_APPROVAL"
-        ? "bg-amber-50 text-amber-700 border-amber-200"
-        : "bg-cyan-50 text-[#087E98] border-cyan-200";
+        ? "bg-[#F4EFE0] text-[#5C4E32] border-[#DCD0B2]"
+        : "bg-[#ECE9DF] text-[#31372B] border-[#CEC9B6]";
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border ${cls}`}>
       {status.replace("_", " ")}
