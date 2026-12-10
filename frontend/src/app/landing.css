@@ -1,0 +1,117 @@
+/* Scoped strictly to public landing page (frontend/src/app/page.tsx) */
+
+@keyframes br-doc-reveal {
+  0% {
+    opacity: 0;
+    transform: translateY(8px) scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes br-check-draw {
+  0% {
+    stroke-dashoffset: 32;
+    opacity: 0.25;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes br-wordmark-reveal {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+    letter-spacing: 0.02em;
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+    letter-spacing: -0.02em;
+  }
+}
+
+@keyframes br-underline-glow {
+  0% {
+    transform: scaleX(0);
+    opacity: 0;
+  }
+  60% {
+    opacity: 1;
+  }
+  100% {
+    transform: scaleX(1);
+    opacity: 1;
+  }
+}
+
+@keyframes br-aura-pulse {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.72;
+    transform: scale(1.06);
+  }
+}
+
+.br-landing-logo-wrap {
+  position: relative;
+}
+
+.br-landing-logo-glow {
+  position: absolute;
+  inset: -4px;
+  border-radius: 16px;
+  background: radial-gradient(circle, rgba(6, 200, 216, 0.45) 0%, rgba(0, 140, 158, 0.08) 70%, transparent 100%);
+  filter: blur(7px);
+  pointer-events: none;
+  animation: br-aura-pulse 3.6s ease-in-out infinite;
+}
+
+.br-landing-doc-icon {
+  animation: br-doc-reveal 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.br-landing-check-path {
+  stroke-dasharray: 32;
+  stroke-dashoffset: 32;
+  animation: br-check-draw 0.65s 0.22s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.br-landing-wordmark {
+  animation: br-wordmark-reveal 0.6s 0.12s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.br-landing-underline {
+  transform-origin: left center;
+  background: linear-gradient(90deg, #00AFC0 0%, #22D3EE 55%, #007C91 100%);
+  box-shadow: 0 2px 10px rgba(6, 200, 216, 0.45);
+  animation: br-underline-glow 0.75s 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.br-landing-hero-aura {
+  background:
+    radial-gradient(640px circle at 12% 18%, rgba(34, 211, 238, 0.22), transparent 55%),
+    radial-gradient(520px circle at 88% 76%, rgba(0, 140, 158, 0.16), transparent 58%);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .br-landing-logo-glow,
+  .br-landing-doc-icon,
+  .br-landing-check-path,
+  .br-landing-wordmark,
+  .br-landing-underline {
+    animation: none !important;
+    transition: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+    stroke-dashoffset: 0 !important;
+  }
+}
