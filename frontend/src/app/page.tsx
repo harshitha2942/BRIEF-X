@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { ArrowRight, CheckCircle2, FileText, Layers, SearchCheck, Sparkles } from "lucide-react";
 import { BriefReadyLogo } from "@/components/BriefReadyLogo";
+import { LandingBriefStack3D } from "@/components/LandingBriefStack3D";
 import { useAuth } from "@/lib/auth-context";
 import "./landing.css";
 
@@ -14,8 +15,7 @@ const FEATURE_CARDS = [
       "Confirmed, Missing, Unclear, and Conflicting requirements linked directly to source text.",
     Icon: SearchCheck,
     iconColor: "text-[#008C9E]",
-    cardDelay: "280ms",
-    floatDelay: "0s",
+    revealDelay: "0ms",
   },
   {
     title: "Deterministic Validation",
@@ -23,8 +23,7 @@ const FEATURE_CARDS = [
       "Rule-based completeness scoring, duplicate checks, and human review workflows.",
     Icon: CheckCircle2,
     iconColor: "text-[#7138E8]",
-    cardDelay: "380ms",
-    floatDelay: "0.7s",
+    revealDelay: "90ms",
   },
   {
     title: "Scope Generator",
@@ -32,8 +31,7 @@ const FEATURE_CARDS = [
       "Separates Included, Excluded, and AI-suggested Additional Requirements cleanly.",
     Icon: Layers,
     iconColor: "text-[#008C9E]",
-    cardDelay: "480ms",
-    floatDelay: "1.4s",
+    revealDelay: "180ms",
   },
   {
     title: "Proposals & Exports",
@@ -41,13 +39,75 @@ const FEATURE_CARDS = [
       "Editable briefs, 15-section client proposals, version history, and PDF/DOCX downloads.",
     Icon: FileText,
     iconColor: "text-[#10B981]",
-    cardDelay: "580ms",
-    floatDelay: "2.1s",
+    revealDelay: "270ms",
   },
 ] as const;
 
 export default function HomePage() {
   const { user } = useAuth();
+  const heroStackRef = useRef<HTMLDivElement | null>(null);
+  const featuresRef = useRef<HTMLDivElement | null>(null);
+  const [cardsVisible, setCardsVisible] = useState(false);
+
+  useEffect(() => {
+    const target = featuresRef.current;
+    if (!target || typeof IntersectionObserver === "undefined") {
+      setCardsVisible(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setCardsVisible(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.12, rootMargin: "0px 0px -20px 0px" },
+    );
+
+    observer.observe(target);
+    return () => observer.disconnect();
+  }, []);
+
+  const handleHeroPointerMove = (e: React.PointerEvent<HTMLElement>) => {
+    if (e.pointerType !== "mouse" || !heroStackRef.current) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    const rx = (4 - ny * 12).toFixed(2);
+    const ry = (-8 + nx * 16).toFixed(2);
+    heroStackRef.current.style.setProperty("--stack-rx", `${rx}deg`);
+    heroStackRef.current.style.setProperty("--stack-ry", `${ry}deg`);
+  };
+
+  const handleHeroPointerLeave = () => {
+    if (!heroStackRef.current) return;
+    heroStackRef.current.style.setProperty("--stack-rx", "4deg");
+    heroStackRef.current.style.setProperty("--stack-ry", "-8deg");
+  };
+
+  const handleCardPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.pointerType !== "mouse") return;
+    const card = e.currentTarget.querySelector<HTMLElement>(".br-card-3d");
+    if (!card) return;
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+    const nx = (e.clientX - rect.left) / rect.width - 0.5;
+    const ny = (e.clientY - rect.top) / rect.height - 0.5;
+    const rx = (-ny * 12).toFixed(2);
+    const ry = (nx * 12).toFixed(2);
+    card.style.setProperty("--card-rx", `${rx}deg`);
+    card.style.setProperty("--card-ry", `${ry}deg`);
+  };
+
+  const handleCardPointerLeave = (e: React.PointerEvent<HTMLDivElement>) => {
+    const card = e.currentTarget.querySelector<HTMLElement>(".br-card-3d");
+    if (!card) return;
+    card.style.setProperty("--card-rx", "0deg");
+    card.style.setProperty("--card-ry", "0deg");
+  };
 
   return (
     <div className="min-h-screen bg-[#E8F2FA] text-[#102746] flex flex-col overflow-x-hidden">
@@ -58,7 +118,7 @@ export default function HomePage() {
             {user ? (
               <Link
                 href="/dashboard"
-                className="group br-btn-primary inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-[#00AFC0] to-[#007C91] px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
               >
                 Open Workspace{" "}
                 <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
@@ -67,13 +127,13 @@ export default function HomePage() {
               <>
                 <Link
                   href="/login"
-                  className="br-btn-secondary rounded-xl border border-[#C5DCE8] bg-[#FFFFFF] px-3.5 sm:px-4 py-2 text-sm font-medium text-[#40566F] hover:text-[#102746]"
+                  className="br-btn-3d-secondary rounded-xl border border-[#C5DCE8] bg-[#FFFFFF] px-3.5 sm:px-4 py-2 text-sm font-medium text-[#40566F] hover:text-[#102746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
                 >
                   Sign In
                 </Link>
                 <Link
                   href="/signup"
-                  className="br-btn-primary rounded-xl bg-gradient-to-r from-[#00AFC0] to-[#007C91] px-3.5 sm:px-4 py-2 text-sm font-semibold text-white shadow-sm"
+                  className="br-btn-3d-primary rounded-xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-3.5 sm:px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
                 >
                   Sign Up
                 </Link>
@@ -83,8 +143,16 @@ export default function HomePage() {
         </div>
       </header>
 
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-14 flex flex-col justify-center gap-8 sm:gap-12">
-        <section className="br-hero-enter relative overflow-hidden rounded-3xl border border-[#C5DCE8] bg-gradient-to-br from-[#E0F1F7] to-[#CBEAF0] p-6 sm:p-10 md:p-12 shadow-[0_16px_40px_-18px_rgba(16,39,70,0.18)]">
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-6 py-8 sm:py-14 flex flex-col justify-center gap-10 sm:gap-14">
+        <section
+          onPointerMove={handleHeroPointerMove}
+          onPointerLeave={handleHeroPointerLeave}
+          className="br-hero-enter relative overflow-hidden rounded-3xl border border-[#FFFFFF]/80 bg-gradient-to-br from-[#E0F1F7]/95 via-[#D9EEF5]/90 to-[#CBEAF0]/95 p-6 sm:p-10 md:p-12 backdrop-blur-md shadow-[0_24px_60px_-22px_rgba(16,39,70,0.22),0_10px_24px_-12px_rgba(0,140,158,0.14),inset_0_1px_0_rgba(255,255,255,0.85)]"
+        >
+          <div
+            className="pointer-events-none absolute inset-0 rounded-3xl bg-[#FFFFFF]/20"
+            aria-hidden="true"
+          />
           <div
             className="br-hero-light-a pointer-events-none absolute -top-24 -left-16 h-72 w-72 rounded-full opacity-80 blur-2xl"
             aria-hidden="true"
@@ -94,67 +162,83 @@ export default function HomePage() {
             aria-hidden="true"
           />
 
-          <div className="relative z-10 max-w-3xl space-y-5">
-            <span
-              className="br-block-reveal inline-flex items-center gap-2 rounded-full border border-[#C5DCE8] bg-[#FFFFFF] px-3.5 py-1 text-xs font-semibold text-[#008C9E] shadow-[0_2px_10px_-4px_rgba(16,39,70,0.12)]"
-              style={{ animationDelay: "60ms" }}
-            >
-              <Sparkles className="w-3.5 h-3.5 text-[#008C9E]" />
-              AI-Powered Project Brief Generator
-            </span>
+          <div className="relative z-10 grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-6 items-center">
+            {/* Left Column: Text + Tactile 3D Buttons */}
+            <div className="lg:col-span-7 space-y-5">
+              <span
+                className="br-block-reveal inline-flex items-center gap-2 rounded-full border border-[#C5DCE8] bg-[#FFFFFF]/90 px-3.5 py-1 text-xs font-semibold text-[#008C9E] shadow-[0_4px_12px_-6px_rgba(16,39,70,0.16)]"
+                style={{ animationDelay: "60ms" }}
+              >
+                <Sparkles className="w-3.5 h-3.5 text-[#008C9E]" />
+                AI-Powered Project Brief Generator
+              </span>
 
-            <h1 className="text-3xl sm:text-4xl md:text-5xl font-bold tracking-tight leading-tight text-[#102746]">
-              <span className="br-headline-line" style={{ animationDelay: "120ms" }}>
+              <h1
+                className="br-block-reveal text-3xl sm:text-4xl lg:text-[3.1rem] font-bold tracking-tight leading-[1.1] text-[#102746]"
+                style={{ animationDelay: "140ms" }}
+              >
                 Turn vague ideas into{" "}
-              </span>
-              <span className="br-headline-line br-teal-gradient-text">
-                clear, complete and actionable
-              </span>
-              <span className="br-headline-line" style={{ animationDelay: "340ms" }}>
-                {" "}
+                <span className="br-teal-gradient-text">clear, complete and actionable</span>{" "}
                 project briefs.
-              </span>
-            </h1>
+              </h1>
 
-            <p
-              className="br-block-reveal text-sm sm:text-base md:text-lg text-[#40566F] leading-relaxed"
-              style={{ animationDelay: "420ms" }}
-            >
-              BriefReady extracts requirements with verbatim source evidence, identifies gaps and
-              contradictions, clarifies open decisions, defines project scope, and generates
-              client-ready proposals and PDF/DOCX deliverables.
-            </p>
+              <p
+                className="br-block-reveal text-sm sm:text-base lg:text-lg text-[#40566F] leading-relaxed max-w-2xl"
+                style={{ animationDelay: "220ms" }}
+              >
+                BriefReady extracts requirements with verbatim source evidence, identifies gaps and
+                contradictions, clarifies open decisions, defines project scope, and generates
+                client-ready proposals and PDF/DOCX deliverables.
+              </p>
 
-            <div
-              className="br-block-reveal flex flex-wrap gap-3 pt-2"
-              style={{ animationDelay: "500ms" }}
-            >
-              <Link
-                href={user ? "/projects/new" : "/signup"}
-                className="group br-btn-primary inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-[#00AFC0] to-[#007C91] px-5 sm:px-6 py-3 text-sm font-semibold text-white shadow-md"
+              <div
+                className="br-block-reveal flex flex-wrap gap-3.5 pt-2"
+                style={{ animationDelay: "300ms" }}
               >
-                Start Creating Project Briefs
-                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
-              </Link>
-              <Link
-                href={user ? "/dashboard" : "/login"}
-                className="br-btn-secondary inline-flex items-center gap-2 rounded-2xl border border-[#C5DCE8] bg-[#FFFFFF] px-5 sm:px-6 py-3 text-sm font-semibold text-[#102746]"
-              >
-                Open Workspace
-              </Link>
+                <Link
+                  href={user ? "/projects/new" : "/signup"}
+                  className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-2xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-5 sm:px-6 py-3 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                >
+                  Start Creating Project Briefs
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-1" />
+                </Link>
+                <Link
+                  href={user ? "/dashboard" : "/login"}
+                  className="br-btn-3d-secondary inline-flex items-center gap-2 rounded-2xl border border-[#C5DCE8] bg-[#FFFFFF] px-5 sm:px-6 py-3 text-sm font-semibold text-[#102746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                >
+                  Open Workspace
+                </Link>
+              </div>
+            </div>
+
+            {/* Right Column: 3D Floating Brief Document Stack */}
+            <div className="lg:col-span-5">
+              <LandingBriefStack3D stackRef={heroStackRef} />
             </div>
           </div>
         </section>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-          {FEATURE_CARDS.map(({ title, description, Icon, iconColor, cardDelay, floatDelay }) => (
-            <div key={title} className="br-card-slot" style={{ animationDelay: cardDelay }}>
-              <div className="br-feature-card h-full rounded-2xl border border-[#C5DCE8] bg-[#FFFFFF] p-6 shadow-sm space-y-2">
-                <div className="inline-flex br-icon-float" style={{ animationDelay: floatDelay }}>
-                  <Icon className={`w-6 h-6 ${iconColor}`} />
+        {/* Feature Cards with Layered Depth Edge, 3D Hover Tilt & Scroll Reveal */}
+        <div ref={featuresRef} className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6">
+          {FEATURE_CARDS.map(({ title, description, Icon, iconColor, revealDelay }) => (
+            <div
+              key={title}
+              className={`br-reveal-slot ${cardsVisible ? "is-visible" : ""}`}
+              style={{ transitionDelay: revealDelay }}
+            >
+              <div
+                className="br-card-3d-wrap"
+                onPointerMove={handleCardPointerMove}
+                onPointerLeave={handleCardPointerLeave}
+              >
+                <div className="br-card-depth-edge" aria-hidden="true" />
+                <div className="br-card-3d rounded-2xl border border-[#C5DCE8] bg-[#FFFFFF] p-6 shadow-[0_12px_28px_-16px_rgba(16,39,70,0.18)] space-y-2.5">
+                  <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl bg-[#F1F7FF] border border-[#DCEAF5]">
+                    <Icon className={`w-5 h-5 ${iconColor}`} />
+                  </div>
+                  <h2 className="font-semibold text-base text-[#102746]">{title}</h2>
+                  <p className="text-xs text-[#40566F] leading-relaxed">{description}</p>
                 </div>
-                <h2 className="font-semibold text-base text-[#102746]">{title}</h2>
-                <p className="text-xs text-[#40566F] leading-relaxed">{description}</p>
               </div>
             </div>
           ))}
