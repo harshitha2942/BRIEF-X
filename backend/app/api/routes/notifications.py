@@ -109,6 +109,7 @@ def list_communication_logs(
 def send_project_notifications(
     project_id: str,
     payload: NotificationSendRequest,
+    request: Request,
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> NotificationDispatchSummaryOut:
@@ -116,13 +117,15 @@ def send_project_notifications(
     if not project:
         raise NotFoundError("Project not found.")
     settings = get_settings()
+    base_url = settings.resolve_frontend_base_url(request.headers.get("origin"))
+    target_url = (payload.portal_url or "").strip() or (f"{base_url}/projects/{project_id}" if base_url else None)
     logs = get_notification_service().send_notifications(
         repo=repo,
         project=project,
         user_id=current_user["id"],
         event_type=payload.event_type,
         channels=payload.channels,
-        portal_url=settings.frontend_base_url,
+        portal_url=target_url,
         custom_message=payload.custom_message,
         dedup_key=f"manual:{project_id}:{payload.event_type}",
     )
@@ -139,6 +142,7 @@ def send_project_notifications(
 )
 def send_pending_reminder(
     project_id: str,
+    request: Request,
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> NotificationDispatchSummaryOut:
@@ -176,13 +180,15 @@ def send_pending_reminder(
     if not channels:
         channels = ["EMAIL"]
 
+    base_url = settings.resolve_frontend_base_url(request.headers.get("origin"))
+    target_url = f"{base_url}/projects/{project_id}" if base_url else None
     logs = svc.send_notifications(
         repo=repo,
         project=project,
         user_id=current_user["id"],
         event_type="PENDING_APPROVAL_REMINDER",
         channels=channels,
-        portal_url=settings.frontend_base_url,
+        portal_url=target_url,
         dedup_key=f"remind:{project_id}",
     )
     repo.upsert_notification_preferences(
@@ -195,6 +201,58 @@ def send_pending_reminder(
         whatsapp_provider_configured=settings.whatsapp_configured,
         logs=[CommunicationLogOut(**row) for row in logs],
     )
+
+
+@router.post("/api/notifications/process-due-reminders")
+def process_due_reminders(
+    request: Request,
+    current_user: dict = Depends(get_current_user),
+    repo: DatabaseRepository = Depends(get_repository),
+) -> dict:
+    """Process all user projects whose persisted reminder interval has elapsed."""
+    settings = get_settings()
+    svc = get_notification_service()
+    base_url = settings.resolve_frontend_base_url(request.headers.get("origin"))
+    now = datetime.now(timezone.utc)
+    projects = repo.list_projects_for_user(current_user["id"], limit=100, offset=0)
+    processed = 0
+    dispatched = 0
+    for proj in projects:
+        eligible, _reason = svc.should_send_reminders(repo, proj, current_user["id"])
+        if not eligible:
+            continue
+        prefs = repo.get_notification_preferences(proj["id"], current_user["id"]) or {}
+        last_rem = prefs.get("last_reminded_at")
+        hours = int(prefs.get("reminder_hours", 24))
+        if last_rem:
+            try:
+                last_dt = datetime.fromisoformat(str(last_rem).replace("Z", "+00:00"))
+                if last_dt.tzinfo is None:
+                    last_dt = last_dt.replace(tzinfo=timezone.utc)
+                if (now - last_dt).total_seconds() < hours * 3600:
+                    continue
+            except Exception:
+                pass
+        processed += 1
+        channels = ["EMAIL"] if prefs.get("email_enabled", True) else []
+        if prefs.get("whatsapp_enabled") and prefs.get("whatsapp_consent"):
+            channels.append("WHATSAPP")
+        if not channels:
+            continue
+        logs = svc.send_notifications(
+            repo=repo,
+            project=proj,
+            user_id=current_user["id"],
+            event_type="PENDING_APPROVAL_REMINDER",
+            channels=channels,
+            portal_url=f"{base_url}/projects/{proj['id']}" if base_url else None,
+            dedup_key=f"due_remind:{proj['id']}",
+        )
+        repo.upsert_notification_preferences(
+            proj["id"], current_user["id"], {"last_reminded_at": now.isoformat()}
+        )
+        dispatched += sum(1 for row in logs if row.get("status") == "SENT")
+    return {"checked_projects": len(projects), "due_projects": processed, "emails_or_messages_sent": dispatched}
 
 
 # --- WhatsApp Business Cloud API Webhook ---

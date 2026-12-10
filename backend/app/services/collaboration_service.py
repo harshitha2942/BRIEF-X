@@ -44,9 +44,11 @@ class CollaborationService:
         return raw_token, cls.hash_token(raw_token), raw_token[:8]
 
     @staticmethod
-    def build_portal_url(raw_token: str) -> str:
+    def build_portal_url(raw_token: str, request_origin: Optional[str] = None) -> str:
         settings = get_settings()
-        base = settings.frontend_base_url.rstrip("/")
+        base = settings.resolve_frontend_base_url(request_origin)
+        if not base:
+            return f"/portal/{raw_token}"
         return f"{base}/portal/{raw_token}"
 
     def validate_share_token(

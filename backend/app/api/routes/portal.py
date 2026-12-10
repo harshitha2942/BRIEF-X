@@ -88,6 +88,7 @@ def _to_share_link_out(link: Dict[str, Any]) -> ShareLinkOut:
 def create_share_link(
     project_id: str,
     payload: ShareLinkCreateRequest,
+    request: Request,
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> ShareLinkCreatedOut:
@@ -131,7 +132,7 @@ def create_share_link(
         metadata={"share_link_id": created["id"], "expires_at": expires_at},
     )
 
-    portal_url = collab.build_portal_url(raw_token)
+    portal_url = collab.build_portal_url(raw_token, request_origin=request.headers.get("origin"))
     out = _to_share_link_out(created)
     return ShareLinkCreatedOut(**out.model_dump(), share_token=raw_token, portal_url=portal_url)
 
@@ -261,7 +262,7 @@ def submit_portal_clarifications(
 
     project = repo.get_project_for_user(link["project_id"], link["user_id"])
     if project:
-        portal_url = collab.build_portal_url(token)
+        portal_url = collab.build_portal_url(token, request_origin=request.headers.get("origin"))
         background_tasks.add_task(
             _safe_notify_owner,
             repo,
@@ -295,7 +296,7 @@ def submit_portal_approval(
 
     project = repo.get_project_for_user(link["project_id"], link["user_id"])
     if project:
-        portal_url = collab.build_portal_url(token)
+        portal_url = collab.build_portal_url(token, request_origin=request.headers.get("origin"))
         background_tasks.add_task(
             _safe_notify_owner,
             repo,

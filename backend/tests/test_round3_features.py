@@ -425,3 +425,49 @@ def test_notifications_consent_dedup_reminder_stop_and_webhooks(client):
     finally:
         settings.whatsapp_verify_token = orig_verify
         settings.whatsapp_app_secret = orig_secret
+
+
+def test_production_urls_cors_strip_localhost_and_due_reminders(client):
+    from app.core.config import Settings
+
+    prod_cfg = Settings(
+        app_env="production",
+        debug=False,
+        cors_origins="http://localhost:3000,http://127.0.0.1:3000,https://brief-x.vercel.app/",
+        frontend_base_url="http://localhost:3000",
+    )
+    assert prod_cfg.cors_origin_list == ["https://brief-x.vercel.app"]
+    assert prod_cfg.resolve_frontend_base_url() == ""
+    assert prod_cfg.resolve_frontend_base_url("https://brief-x.vercel.app/") == "https://brief-x.vercel.app"
+
+    auth = register_and_auth(client, "prodcheck@example.com")
+    pid = client.post(
+        "/api/projects",
+        headers=auth["headers"],
+        json={"title": "Prod URL Check", "raw_request": "Build an API portal with login and roles."},
+    ).json()["id"]
+
+    # Simulate browser Origin from Vercel when FRONTEND_BASE_URL is default localhost in production
+    settings = get_settings()
+    orig_env = settings.app_env
+    orig_front = settings.frontend_base_url
+    try:
+        settings.app_env = "production"
+        settings.frontend_base_url = "http://localhost:3000"
+        share_res = client.post(
+            f"/api/projects/{pid}/share-links",
+            headers={**auth["headers"], "Origin": "https://brief-x.vercel.app"},
+            json={"client_name": "Prod Client", "expires_in_hours": 24},
+        )
+        assert share_res.status_code == 200
+        assert share_res.json()["portal_url"].startswith("https://brief-x.vercel.app/portal/")
+
+        due_res = client.post(
+            "/api/notifications/process-due-reminders",
+            headers={**auth["headers"], "Origin": "https://brief-x.vercel.app"},
+        )
+        assert due_res.status_code == 200
+        assert "due_projects" in due_res.json()
+    finally:
+        settings.app_env = orig_env
+        settings.frontend_base_url = orig_front

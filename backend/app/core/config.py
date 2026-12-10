@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     max_request_chars: int = 50_000
     supported_languages: str = "en,ta,te,hi"
     portal_rate_limit_per_minute: int = 60
+    cron_secret: str = ""
 
     # Email Communication Settings (Resend API or SMTP)
     resend_api_key: str = ""
@@ -77,7 +78,25 @@ class Settings(BaseSettings):
 
     @property
     def cors_origin_list(self) -> List[str]:
-        return [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+        origins = [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]
+        if self.app_env.lower() == "production" and not self.debug:
+            return [o for o in origins if "localhost" not in o and "127.0.0.1" not in o]
+        return origins
+
+    def resolve_frontend_base_url(self, request_origin: str | None = None) -> str:
+        """Resolve public frontend URL without falling back to localhost in production."""
+        configured = (self.frontend_base_url or "").strip().rstrip("/")
+        is_prod = self.app_env.lower() == "production"
+        is_local = "localhost" in configured or "127.0.0.1" in configured
+        if configured and not (is_prod and is_local):
+            return configured
+        origin = (request_origin or "").strip().rstrip("/")
+        if origin.startswith("http://") or origin.startswith("https://"):
+            if not (is_prod and ("localhost" in origin or "127.0.0.1" in origin)):
+                return origin
+        if is_prod:
+            return ""
+        return "http://localhost:3000"
 
     @property
     def supported_language_list(self) -> List[str]:

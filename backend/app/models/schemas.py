@@ -821,6 +821,7 @@ class NotificationSendRequest(BaseModel):
     )
     channels: List[str] = Field(default_factory=lambda: ["EMAIL"])
     custom_message: Optional[str] = Field(default=None, max_length=2000)
+    portal_url: Optional[str] = Field(default=None, max_length=1000)
 
 
 class CommunicationLogOut(BaseModel):
