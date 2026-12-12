@@ -1,11 +1,13 @@
+import copy
 import threading
+import time
 import uuid
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from supabase import Client, ClientOptions, create_client
 
+from app.core.concurrency import run_parallel
 from app.db.base import DatabaseRepository
 
 _USER_COLS = "id, email, full_name, created_at, updated_at"
@@ -34,6 +36,7 @@ _QUESTION_COLS = (
     "user_answer, status, created_at, updated_at"
 )
 _QUESTION_COLS_R3 = _QUESTION_COLS + ", preferred_language, question_text_en"
+_AUDIT_COLS = "id, project_id, user_id, event_type, summary, metadata, created_at"
 
 _INTERNAL_SNAPSHOT_EVENTS = {
     "PROJECT_SCOPE_SNAPSHOT",
@@ -64,6 +67,55 @@ class SupabaseRepository(DatabaseRepository):
         self.service_role_key = service_role_key
         self.anon_key = anon_key
         self._tls = threading.local()
+        self._schema_lock = threading.Lock()
+        self._missing_schema: Dict[str, float] = {}
+        self._cache_lock = threading.Lock()
+        self._read_cache: Dict[Tuple[Any, ...], Tuple[float, Any]] = {}
+        self._read_ttl_seconds = 45.0
+        self._schema_ttl_seconds = 600.0
+
+    def _is_schema_missing(self, key: str) -> bool:
+        now = time.monotonic()
+        with self._schema_lock:
+            exp = self._missing_schema.get(key)
+            if exp is None:
+                return False
+            if now >= exp:
+                self._missing_schema.pop(key, None)
+                return False
+            return True
+
+    def _mark_schema_missing(self, key: str) -> None:
+        with self._schema_lock:
+            self._missing_schema[key] = time.monotonic() + self._schema_ttl_seconds
+
+    def _cached(self, key: Tuple[Any, ...], loader: Callable[[], Any]) -> Any:
+        now = time.monotonic()
+        with self._cache_lock:
+            entry = self._read_cache.get(key)
+            if entry and now < entry[0]:
+                return copy.deepcopy(entry[1])
+        value = loader()
+        with self._cache_lock:
+            if len(self._read_cache) >= 1024:
+                oldest = next(iter(self._read_cache))
+                self._read_cache.pop(oldest, None)
+            self._read_cache[key] = (time.monotonic() + self._read_ttl_seconds, copy.deepcopy(value))
+        return value
+
+    def _invalidate(self, user_id: Optional[str] = None, project_id: Optional[str] = None) -> None:
+        with self._cache_lock:
+            if user_id is None and project_id is None:
+                self._read_cache.clear()
+                return
+            for k in list(self._read_cache.keys()):
+                if k[0] == "*":
+                    self._read_cache.pop(k, None)
+                    continue
+                if user_id and k[0] != user_id:
+                    continue
+                if project_id is None or k[1] in (project_id, "*"):
+                    self._read_cache.pop(k, None)
 
     @property
     def client(self) -> Client:
@@ -124,134 +176,153 @@ class SupabaseRepository(DatabaseRepository):
             "completeness_breakdown": {},
         }
         res = self.client.table("projects").insert(payload).execute()
+        self._invalidate(user_id=user_id)
         return res.data[0]
 
     def list_projects_for_user(
         self, user_id: str, limit: int = 50, offset: int = 0
     ) -> List[Dict[str, Any]]:
-        res = (
-            self.client.table("projects")
-            .select(_PROJECT_COLS)
-            .eq("user_id", user_id)
-            .order("updated_at", desc=True)
-            .range(offset, offset + limit - 1)
-            .execute()
-        )
-        return res.data or []
+        def _load() -> List[Dict[str, Any]]:
+            res = (
+                self.client.table("projects")
+                .select(_PROJECT_COLS)
+                .eq("user_id", user_id)
+                .order("updated_at", desc=True)
+                .range(offset, offset + limit - 1)
+                .execute()
+            )
+            return res.data or []
+
+        return self._cached((user_id, "*", "projects_list", limit, offset), _load)
 
     def list_project_summary_aggregates(
         self, user_id: str, project_ids: List[str]
     ) -> Dict[str, Dict[str, Any]]:
-        agg: Dict[str, Dict[str, Any]] = {
-            pid: {
-                "requirement_counts": {"CONFIRMED": 0, "MISSING": 0, "AMBIGUOUS": 0, "CONFLICTING": 0},
-                "open_questions_count": 0,
-                "latest_brief_version": None,
-            }
-            for pid in project_ids
-        }
         if not project_ids:
+            return {}
+        key_ids = tuple(sorted(project_ids))
+
+        def _load() -> Dict[str, Dict[str, Any]]:
+            agg: Dict[str, Dict[str, Any]] = {
+                pid: {
+                    "requirement_counts": {"CONFIRMED": 0, "MISSING": 0, "AMBIGUOUS": 0, "CONFLICTING": 0},
+                    "open_questions_count": 0,
+                    "latest_brief_version": None,
+                }
+                for pid in project_ids
+            }
+
+            def _fetch_reqs() -> List[Dict[str, Any]]:
+                return (
+                    self.client.table("requirements")
+                    .select("project_id, status")
+                    .eq("user_id", user_id)
+                    .in_("project_id", project_ids)
+                    .execute()
+                    .data
+                    or []
+                )
+
+            def _fetch_qs() -> List[Dict[str, Any]]:
+                return (
+                    self.client.table("questions")
+                    .select("project_id, status")
+                    .eq("user_id", user_id)
+                    .eq("status", "OPEN")
+                    .in_("project_id", project_ids)
+                    .execute()
+                    .data
+                    or []
+                )
+
+            def _fetch_briefs() -> List[Dict[str, Any]]:
+                return (
+                    self.client.table("brief_versions")
+                    .select("project_id, version_number")
+                    .eq("user_id", user_id)
+                    .in_("project_id", project_ids)
+                    .execute()
+                    .data
+                    or []
+                )
+
+            reqs_rows, qs_rows, brief_rows = run_parallel(_fetch_reqs, _fetch_qs, _fetch_briefs)
+
+            for row in reqs_rows:
+                pid = row.get("project_id")
+                st = row.get("status")
+                if pid in agg and st in agg[pid]["requirement_counts"]:
+                    agg[pid]["requirement_counts"][st] += 1
+
+            for row in qs_rows:
+                pid = row.get("project_id")
+                if pid in agg:
+                    agg[pid]["open_questions_count"] += 1
+
+            for row in brief_rows:
+                pid = row.get("project_id")
+                ver = row.get("version_number")
+                if pid in agg and ver is not None:
+                    cur = agg[pid]["latest_brief_version"]
+                    if cur is None or int(ver) > int(cur):
+                        agg[pid]["latest_brief_version"] = int(ver)
+
             return agg
 
-        def _fetch_reqs() -> List[Dict[str, Any]]:
-            return (
-                self.client.table("requirements")
-                .select("project_id, status")
-                .eq("user_id", user_id)
-                .in_("project_id", project_ids)
-                .execute()
-                .data
-                or []
-            )
-
-        def _fetch_qs() -> List[Dict[str, Any]]:
-            return (
-                self.client.table("questions")
-                .select("project_id, status")
-                .eq("user_id", user_id)
-                .eq("status", "OPEN")
-                .in_("project_id", project_ids)
-                .execute()
-                .data
-                or []
-            )
-
-        def _fetch_briefs() -> List[Dict[str, Any]]:
-            return (
-                self.client.table("brief_versions")
-                .select("project_id, version_number")
-                .eq("user_id", user_id)
-                .in_("project_id", project_ids)
-                .execute()
-                .data
-                or []
-            )
-
-        with ThreadPoolExecutor(max_workers=3) as pool:
-            f_reqs = pool.submit(_fetch_reqs)
-            f_qs = pool.submit(_fetch_qs)
-            f_briefs = pool.submit(_fetch_briefs)
-            reqs_rows = f_reqs.result()
-            qs_rows = f_qs.result()
-            brief_rows = f_briefs.result()
-
-        for row in reqs_rows:
-            pid = row.get("project_id")
-            st = row.get("status")
-            if pid in agg and st in agg[pid]["requirement_counts"]:
-                agg[pid]["requirement_counts"][st] += 1
-
-        for row in qs_rows:
-            pid = row.get("project_id")
-            if pid in agg:
-                agg[pid]["open_questions_count"] += 1
-
-        for row in brief_rows:
-            pid = row.get("project_id")
-            ver = row.get("version_number")
-            if pid in agg and ver is not None:
-                cur = agg[pid]["latest_brief_version"]
-                if cur is None or int(ver) > int(cur):
-                    agg[pid]["latest_brief_version"] = int(ver)
-
-        return agg
+        proj_scope = project_ids[0] if len(project_ids) == 1 else "*"
+        return self._cached((user_id, proj_scope, "aggregates", key_ids), _load)
 
     def get_project_for_user(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        fell_back = False
-        try:
-            res = (
-                self.client.table("projects")
-                .select(_PROJECT_COLS_R3)
-                .eq("id", project_id)
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
-        except Exception as exc:
-            if not self._is_missing_schema_error(exc):
-                raise
-            fell_back = True
-            res = (
-                self.client.table("projects")
-                .select(_PROJECT_COLS)
-                .eq("id", project_id)
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
-        if not res.data:
-            return None
-        row = res.data[0]
-        if fell_back:
-            metas = self._list_snapshot_items("ROUND3_PROJ_META_SNAPSHOT", project_id=project_id, user_id=user_id)
-            if metas:
-                for k, v in metas[0].items():
-                    row[k] = v
-        row.setdefault("detected_language", "en")
-        row.setdefault("language_confidence", 1.0)
-        row.setdefault("preferred_client_language", "en")
-        row.setdefault("language_metadata", {})
-        return row
+        def _load() -> Optional[Dict[str, Any]]:
+            fell_back = False
+            if self._is_schema_missing("r3:projects"):
+                fell_back = True
+                res = (
+                    self.client.table("projects")
+                    .select(_PROJECT_COLS)
+                    .eq("id", project_id)
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                )
+            else:
+                try:
+                    res = (
+                        self.client.table("projects")
+                        .select(_PROJECT_COLS_R3)
+                        .eq("id", project_id)
+                        .eq("user_id", user_id)
+                        .limit(1)
+                        .execute()
+                    )
+                except Exception as exc:
+                    if not self._is_missing_schema_error(exc):
+                        raise
+                    self._mark_schema_missing("r3:projects")
+                    fell_back = True
+                    res = (
+                        self.client.table("projects")
+                        .select(_PROJECT_COLS)
+                        .eq("id", project_id)
+                        .eq("user_id", user_id)
+                        .limit(1)
+                        .execute()
+                    )
+            if not res.data:
+                return None
+            row = res.data[0]
+            if fell_back:
+                metas = self._list_snapshot_items("ROUND3_PROJ_META_SNAPSHOT", project_id=project_id, user_id=user_id)
+                if metas:
+                    for k, v in metas[0].items():
+                        row[k] = v
+            row.setdefault("detected_language", "en")
+            row.setdefault("language_confidence", 1.0)
+            row.setdefault("preferred_client_language", "en")
+            row.setdefault("language_metadata", {})
+            return row
+
+        return self._cached((user_id, project_id, "project"), _load)
 
     def update_project(
         self, project_id: str, user_id: str, fields: Dict[str, Any]
@@ -259,6 +330,27 @@ class SupabaseRepository(DatabaseRepository):
         updates = dict(fields)
         updates["updated_at"] = _utc_now()
         r3_keys = ("detected_language", "language_confidence", "preferred_client_language", "language_metadata")
+        self._invalidate(user_id=user_id, project_id=project_id)
+        if self._is_schema_missing("r3:projects"):
+            trimmed = {k: v for k, v in updates.items() if k not in r3_keys}
+            res = (
+                self.client.table("projects")
+                .update(trimmed)
+                .eq("id", project_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            r3_meta = {k: updates[k] for k in r3_keys if k in updates}
+            if r3_meta and res.data:
+                self.create_audit_log(
+                    user_id=user_id,
+                    project_id=project_id,
+                    event_type="ROUND3_PROJ_META_SNAPSHOT",
+                    summary=project_id,
+                    metadata=r3_meta,
+                )
+                return {**res.data[0], **r3_meta}
+            return res.data[0] if res.data else None
         try:
             res = (
                 self.client.table("projects")
@@ -271,6 +363,7 @@ class SupabaseRepository(DatabaseRepository):
         except Exception as exc:
             if not self._is_missing_schema_error(exc):
                 raise
+            self._mark_schema_missing("r3:projects")
             trimmed = {k: v for k, v in updates.items() if k not in r3_keys}
             res = (
                 self.client.table("projects")
@@ -292,6 +385,7 @@ class SupabaseRepository(DatabaseRepository):
             return res.data[0] if res.data else None
 
     def delete_project(self, project_id: str, user_id: str) -> bool:
+        self._invalidate(user_id=user_id, project_id=project_id)
         res = (
             self.client.table("projects")
             .delete()
@@ -321,18 +415,22 @@ class SupabaseRepository(DatabaseRepository):
             "extracted_text": extracted_text,
         }
         res = self.client.table("documents").insert(payload).execute()
+        self._invalidate(user_id=user_id, project_id=project_id)
         return res.data[0]
 
     def list_documents_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        res = (
-            self.client.table("documents")
-            .select(_DOC_COLS)
-            .eq("project_id", project_id)
-            .eq("user_id", user_id)
-            .order("created_at", desc=True)
-            .execute()
-        )
-        return res.data or []
+        def _load() -> List[Dict[str, Any]]:
+            res = (
+                self.client.table("documents")
+                .select(_DOC_COLS)
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+
+        return self._cached((user_id, project_id, "documents"), _load)
 
     # --- Requirements ---
     def replace_requirements_for_project(
@@ -341,6 +439,7 @@ class SupabaseRepository(DatabaseRepository):
         user_id: str,
         requirements: List[Dict[str, Any]],
     ) -> List[Dict[str, Any]]:
+        self._invalidate(user_id=user_id, project_id=project_id)
         self.client.table("requirements").delete().eq("project_id", project_id).eq(
             "user_id", user_id
         ).execute()
@@ -376,13 +475,9 @@ class SupabaseRepository(DatabaseRepository):
                     **({"embedding": req["embedding"]} if req.get("embedding") is not None else {}),
                 }
             )
-        try:
-            res = self.client.table("requirements").insert(rows).execute()
-            return res.data or []
-        except Exception as exc:
-            if not self._is_missing_schema_error(exc):
-                raise
-            r3_req_keys = {"original_text", "original_language", "language_confidence", "english_interpretation"}
+        r3_req_keys = {"original_text", "original_language", "language_confidence", "english_interpretation"}
+
+        def _insert_trimmed() -> List[Dict[str, Any]]:
             trimmed_rows = [{k: v for k, v in r.items() if k not in r3_req_keys} for r in rows]
             res = self.client.table("requirements").insert(trimmed_rows).execute()
             meta_by_id = {
@@ -402,54 +497,69 @@ class SupabaseRepository(DatabaseRepository):
                     row.update(meta_by_id[row["id"]])
             return data
 
-    def list_requirements_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        fell_back = False
+        if self._is_schema_missing("r3:requirements"):
+            return _insert_trimmed()
         try:
-            res = (
-                self.client.table("requirements")
-                .select(_REQ_COLS_R3)
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("code")
-                .execute()
-            )
+            res = self.client.table("requirements").insert(rows).execute()
+            return res.data or []
         except Exception as exc:
             if not self._is_missing_schema_error(exc):
                 raise
-            fell_back = True
-            res = (
-                self.client.table("requirements")
-                .select(_REQ_COLS)
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("code")
-                .execute()
-            )
-        rows = res.data or []
-        if fell_back:
-            metas = self._list_snapshot_items("ROUND3_REQ_META_SNAPSHOT", project_id=project_id, user_id=user_id)
-            by_id = metas[0].get("by_id", {}) if metas else {}
+            self._mark_schema_missing("r3:requirements")
+            return _insert_trimmed()
+
+    def list_requirements_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        def _load() -> List[Dict[str, Any]]:
+            fell_back = False
+            if self._is_schema_missing("r3:requirements"):
+                fell_back = True
+                res = (
+                    self.client.table("requirements")
+                    .select(_REQ_COLS)
+                    .eq("project_id", project_id)
+                    .eq("user_id", user_id)
+                    .order("code")
+                    .execute()
+                )
+            else:
+                try:
+                    res = (
+                        self.client.table("requirements")
+                        .select(_REQ_COLS_R3)
+                        .eq("project_id", project_id)
+                        .eq("user_id", user_id)
+                        .order("code")
+                        .execute()
+                    )
+                except Exception as exc:
+                    if not self._is_missing_schema_error(exc):
+                        raise
+                    self._mark_schema_missing("r3:requirements")
+                    fell_back = True
+                    res = (
+                        self.client.table("requirements")
+                        .select(_REQ_COLS)
+                        .eq("project_id", project_id)
+                        .eq("user_id", user_id)
+                        .order("code")
+                        .execute()
+                    )
+            rows = res.data or []
+            if fell_back:
+                metas = self._list_snapshot_items("ROUND3_REQ_META_SNAPSHOT", project_id=project_id, user_id=user_id)
+                by_id = metas[0].get("by_id", {}) if metas else {}
+                for r in rows:
+                    if r.get("id") in by_id:
+                        r.update(by_id[r["id"]])
             for r in rows:
-                if r.get("id") in by_id:
-                    r.update(by_id[r["id"]])
-        for r in rows:
-            r.setdefault("original_language", "en")
-            r.setdefault("language_confidence", 1.0)
-        return rows
+                r.setdefault("original_language", "en")
+                r.setdefault("language_confidence", 1.0)
+            return rows
+
+        return self._cached((user_id, project_id, "requirements"), _load)
 
     def get_requirement_for_user(self, requirement_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("requirements")
-                .select(_REQ_COLS_R3)
-                .eq("id", requirement_id)
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
-        except Exception as exc:
-            if not self._is_missing_schema_error(exc):
-                raise
+        if self._is_schema_missing("r3:requirements"):
             res = (
                 self.client.table("requirements")
                 .select(_REQ_COLS)
@@ -458,6 +568,28 @@ class SupabaseRepository(DatabaseRepository):
                 .limit(1)
                 .execute()
             )
+        else:
+            try:
+                res = (
+                    self.client.table("requirements")
+                    .select(_REQ_COLS_R3)
+                    .eq("id", requirement_id)
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                )
+            except Exception as exc:
+                if not self._is_missing_schema_error(exc):
+                    raise
+                self._mark_schema_missing("r3:requirements")
+                res = (
+                    self.client.table("requirements")
+                    .select(_REQ_COLS)
+                    .eq("id", requirement_id)
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                )
         if not res.data:
             return None
         row = res.data[0]
@@ -470,18 +602,8 @@ class SupabaseRepository(DatabaseRepository):
     ) -> Optional[Dict[str, Any]]:
         updates = dict(fields)
         updates["updated_at"] = _utc_now()
-        try:
-            res = (
-                self.client.table("requirements")
-                .update(updates)
-                .eq("id", requirement_id)
-                .eq("user_id", user_id)
-                .execute()
-            )
-        except Exception as exc:
-            if not self._is_missing_schema_error(exc):
-                raise
-            r3_req_keys = {"original_text", "original_language", "language_confidence", "english_interpretation"}
+        r3_req_keys = {"original_text", "original_language", "language_confidence", "english_interpretation"}
+        if self._is_schema_missing("r3:requirements"):
             trimmed = {k: v for k, v in updates.items() if k not in r3_req_keys}
             res = (
                 self.client.table("requirements")
@@ -490,7 +612,30 @@ class SupabaseRepository(DatabaseRepository):
                 .eq("user_id", user_id)
                 .execute()
             )
-        return res.data[0] if res.data else None
+        else:
+            try:
+                res = (
+                    self.client.table("requirements")
+                    .update(updates)
+                    .eq("id", requirement_id)
+                    .eq("user_id", user_id)
+                    .execute()
+                )
+            except Exception as exc:
+                if not self._is_missing_schema_error(exc):
+                    raise
+                self._mark_schema_missing("r3:requirements")
+                trimmed = {k: v for k, v in updates.items() if k not in r3_req_keys}
+                res = (
+                    self.client.table("requirements")
+                    .update(trimmed)
+                    .eq("id", requirement_id)
+                    .eq("user_id", user_id)
+                    .execute()
+                )
+        row = res.data[0] if res.data else None
+        self._invalidate(user_id=user_id, project_id=row.get("project_id") if row else None)
+        return row
 
     # --- Questions ---
     def replace_questions_for_project(
@@ -499,6 +644,7 @@ class SupabaseRepository(DatabaseRepository):
         user_id: str,
         questions: List[Dict[str, Any]],
     ) -> List[Dict[str, Any]]:
+        self._invalidate(user_id=user_id, project_id=project_id)
         self.client.table("questions").delete().eq("project_id", project_id).eq(
             "user_id", user_id
         ).execute()
@@ -524,12 +670,8 @@ class SupabaseRepository(DatabaseRepository):
                     "question_text_en": q.get("question_text_en"),
                 }
             )
-        try:
-            res = self.client.table("questions").insert(rows).execute()
-            return res.data or []
-        except Exception as exc:
-            if not self._is_missing_schema_error(exc):
-                raise
+
+        def _insert_trimmed() -> List[Dict[str, Any]]:
             trimmed = [{k: v for k, v in q.items() if k not in {"preferred_language", "question_text_en"}} for q in rows]
             res = self.client.table("questions").insert(trimmed).execute()
             meta_by_id = {
@@ -549,53 +691,68 @@ class SupabaseRepository(DatabaseRepository):
                     row.update(meta_by_id[row["id"]])
             return data
 
-    def list_questions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        fell_back = False
+        if self._is_schema_missing("r3:questions"):
+            return _insert_trimmed()
         try:
-            res = (
-                self.client.table("questions")
-                .select(_QUESTION_COLS_R3)
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at")
-                .execute()
-            )
+            res = self.client.table("questions").insert(rows).execute()
+            return res.data or []
         except Exception as exc:
             if not self._is_missing_schema_error(exc):
                 raise
-            fell_back = True
-            res = (
-                self.client.table("questions")
-                .select(_QUESTION_COLS)
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at")
-                .execute()
-            )
-        rows = res.data or []
-        if fell_back:
-            metas = self._list_snapshot_items("ROUND3_Q_META_SNAPSHOT", project_id=project_id, user_id=user_id)
-            by_id = metas[0].get("by_id", {}) if metas else {}
+            self._mark_schema_missing("r3:questions")
+            return _insert_trimmed()
+
+    def list_questions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        def _load() -> List[Dict[str, Any]]:
+            fell_back = False
+            if self._is_schema_missing("r3:questions"):
+                fell_back = True
+                res = (
+                    self.client.table("questions")
+                    .select(_QUESTION_COLS)
+                    .eq("project_id", project_id)
+                    .eq("user_id", user_id)
+                    .order("created_at")
+                    .execute()
+                )
+            else:
+                try:
+                    res = (
+                        self.client.table("questions")
+                        .select(_QUESTION_COLS_R3)
+                        .eq("project_id", project_id)
+                        .eq("user_id", user_id)
+                        .order("created_at")
+                        .execute()
+                    )
+                except Exception as exc:
+                    if not self._is_missing_schema_error(exc):
+                        raise
+                    self._mark_schema_missing("r3:questions")
+                    fell_back = True
+                    res = (
+                        self.client.table("questions")
+                        .select(_QUESTION_COLS)
+                        .eq("project_id", project_id)
+                        .eq("user_id", user_id)
+                        .order("created_at")
+                        .execute()
+                    )
+            rows = res.data or []
+            if fell_back:
+                metas = self._list_snapshot_items("ROUND3_Q_META_SNAPSHOT", project_id=project_id, user_id=user_id)
+                by_id = metas[0].get("by_id", {}) if metas else {}
+                for q in rows:
+                    if q.get("id") in by_id:
+                        q.update(by_id[q["id"]])
             for q in rows:
-                if q.get("id") in by_id:
-                    q.update(by_id[q["id"]])
-        for q in rows:
-            q.setdefault("preferred_language", "en")
-        return rows
+                q.setdefault("preferred_language", "en")
+            return rows
+
+        return self._cached((user_id, project_id, "questions"), _load)
 
     def get_question_for_user(self, question_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("questions")
-                .select(_QUESTION_COLS_R3)
-                .eq("id", question_id)
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
-        except Exception as exc:
-            if not self._is_missing_schema_error(exc):
-                raise
+        if self._is_schema_missing("r3:questions"):
             res = (
                 self.client.table("questions")
                 .select(_QUESTION_COLS)
@@ -604,6 +761,28 @@ class SupabaseRepository(DatabaseRepository):
                 .limit(1)
                 .execute()
             )
+        else:
+            try:
+                res = (
+                    self.client.table("questions")
+                    .select(_QUESTION_COLS_R3)
+                    .eq("id", question_id)
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                )
+            except Exception as exc:
+                if not self._is_missing_schema_error(exc):
+                    raise
+                self._mark_schema_missing("r3:questions")
+                res = (
+                    self.client.table("questions")
+                    .select(_QUESTION_COLS)
+                    .eq("id", question_id)
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                )
         if not res.data:
             return None
         row = res.data[0]
@@ -622,7 +801,9 @@ class SupabaseRepository(DatabaseRepository):
             .eq("user_id", user_id)
             .execute()
         )
-        return res.data[0] if res.data else None
+        row = res.data[0] if res.data else None
+        self._invalidate(user_id=user_id, project_id=row.get("project_id") if row else None)
+        return row
 
     # --- Decisions ---
     def create_decision(
@@ -646,18 +827,22 @@ class SupabaseRepository(DatabaseRepository):
             "note": note,
         }
         res = self.client.table("decisions").insert(payload).execute()
+        self._invalidate(user_id=user_id, project_id=project_id)
         return res.data[0]
 
     def list_decisions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        res = (
-            self.client.table("decisions")
-            .select("*")
-            .eq("project_id", project_id)
-            .eq("user_id", user_id)
-            .order("created_at", desc=True)
-            .execute()
-        )
-        return res.data or []
+        def _load() -> List[Dict[str, Any]]:
+            res = (
+                self.client.table("decisions")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .execute()
+            )
+            return res.data or []
+
+        return self._cached((user_id, project_id, "decisions"), _load)
 
     # --- Brief Versions ---
     def create_brief_version(
@@ -681,30 +866,26 @@ class SupabaseRepository(DatabaseRepository):
             "decision_note": decision_note,
         }
         res = self.client.table("brief_versions").insert(payload).execute()
+        self._invalidate(user_id=user_id, project_id=project_id)
         return res.data[0]
 
     def list_brief_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        res = (
-            self.client.table("brief_versions")
-            .select("*")
-            .eq("project_id", project_id)
-            .eq("user_id", user_id)
-            .order("version_number", desc=True)
-            .execute()
-        )
-        return res.data or []
+        def _load() -> List[Dict[str, Any]]:
+            res = (
+                self.client.table("brief_versions")
+                .select("*")
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("version_number", desc=True)
+                .execute()
+            )
+            return res.data or []
+
+        return self._cached((user_id, project_id, "brief_versions"), _load)
 
     def get_latest_brief_version(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        res = (
-            self.client.table("brief_versions")
-            .select("*")
-            .eq("project_id", project_id)
-            .eq("user_id", user_id)
-            .order("version_number", desc=True)
-            .limit(1)
-            .execute()
-        )
-        return res.data[0] if res.data else None
+        versions = self.list_brief_versions_for_project(project_id, user_id)
+        return versions[0] if versions else None
 
     # --- Audit Logs ---
     def create_audit_log(
@@ -724,20 +905,28 @@ class SupabaseRepository(DatabaseRepository):
             "metadata": metadata or {},
         }
         res = self.client.table("audit_logs").insert(payload).execute()
+        self._invalidate(user_id=user_id, project_id=project_id)
         return res.data[0]
 
+    def _fetch_project_audit_rows(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        def _load() -> List[Dict[str, Any]]:
+            res = (
+                self.client.table("audit_logs")
+                .select(_AUDIT_COLS)
+                .eq("project_id", project_id)
+                .eq("user_id", user_id)
+                .order("created_at", desc=True)
+                .limit(300)
+                .execute()
+            )
+            return res.data or []
+
+        return self._cached((user_id, project_id, "audit_rows"), _load)
+
     def list_audit_logs_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
-        res = (
-            self.client.table("audit_logs")
-            .select("*")
-            .eq("project_id", project_id)
-            .eq("user_id", user_id)
-            .order("created_at", desc=True)
-            .execute()
-        )
         return [
             row
-            for row in (res.data or [])
+            for row in self._fetch_project_audit_rows(project_id, user_id)
             if row.get("event_type") not in _INTERNAL_SNAPSHOT_EVENTS
         ]
 
@@ -779,12 +968,9 @@ class SupabaseRepository(DatabaseRepository):
             "decision_note": decision_note,
             "approved_at": approved_at,
         }
-        try:
-            res = self.client.table("project_scopes").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snapshot = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -795,50 +981,47 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snapshot
 
-    def list_scope_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:project_scopes"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("project_scopes")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("version_number", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("project_scopes").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            res = (
-                self.client.table("audit_logs")
-                .select("metadata, created_at")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .eq("event_type", "PROJECT_SCOPE_SNAPSHOT")
-                .order("created_at", desc=True)
-                .execute()
-            )
-            items = [r["metadata"] for r in (res.data or []) if isinstance(r.get("metadata"), dict)]
-            items.sort(key=lambda x: int(x.get("version_number", 0)), reverse=True)
-            return items
+            self._mark_schema_missing("table:project_scopes")
+            return _fallback()
+
+    def list_scope_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        def _load() -> List[Dict[str, Any]]:
+            def _fallback() -> List[Dict[str, Any]]:
+                items = self._list_snapshot_items("PROJECT_SCOPE_SNAPSHOT", project_id=project_id, user_id=user_id)
+                items.sort(key=lambda x: int(x.get("version_number", 0)), reverse=True)
+                return items
+
+            if self._is_schema_missing("table:project_scopes"):
+                return _fallback()
+            try:
+                res = (
+                    self.client.table("project_scopes")
+                    .select("*")
+                    .eq("project_id", project_id)
+                    .eq("user_id", user_id)
+                    .order("version_number", desc=True)
+                    .execute()
+                )
+                return res.data or []
+            except Exception as exc:
+                if not self._is_missing_table_error(exc):
+                    raise
+                self._mark_schema_missing("table:project_scopes")
+                return _fallback()
+
+        return self._cached((user_id, project_id, "scope_versions"), _load)
 
     def get_latest_scope_version(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("project_scopes")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("version_number", desc=True)
-                .limit(1)
-                .execute()
-            )
-            return res.data[0] if res.data else None
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
-            versions = self.list_scope_versions_for_project(project_id, user_id)
-            return versions[0] if versions else None
+        versions = self.list_scope_versions_for_project(project_id, user_id)
+        return versions[0] if versions else None
 
     # --- Project Proposals ---
     def create_proposal_version(
@@ -864,12 +1047,9 @@ class SupabaseRepository(DatabaseRepository):
             "decision_note": decision_note,
             "approved_at": approved_at,
         }
-        try:
-            res = self.client.table("project_proposals").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snapshot = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -880,55 +1060,58 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snapshot
 
-    def list_proposal_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:project_proposals"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("project_proposals")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("version_number", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("project_proposals").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            res = (
-                self.client.table("audit_logs")
-                .select("metadata, created_at")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .eq("event_type", "PROJECT_PROPOSAL_SNAPSHOT")
-                .order("created_at", desc=True)
-                .execute()
-            )
-            items = [r["metadata"] for r in (res.data or []) if isinstance(r.get("metadata"), dict)]
-            items.sort(key=lambda x: int(x.get("version_number", 0)), reverse=True)
-            return items
+            self._mark_schema_missing("table:project_proposals")
+            return _fallback()
+
+    def list_proposal_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        def _load() -> List[Dict[str, Any]]:
+            def _fallback() -> List[Dict[str, Any]]:
+                items = self._list_snapshot_items("PROJECT_PROPOSAL_SNAPSHOT", project_id=project_id, user_id=user_id)
+                items.sort(key=lambda x: int(x.get("version_number", 0)), reverse=True)
+                return items
+
+            if self._is_schema_missing("table:project_proposals"):
+                return _fallback()
+            try:
+                res = (
+                    self.client.table("project_proposals")
+                    .select("*")
+                    .eq("project_id", project_id)
+                    .eq("user_id", user_id)
+                    .order("version_number", desc=True)
+                    .execute()
+                )
+                return res.data or []
+            except Exception as exc:
+                if not self._is_missing_table_error(exc):
+                    raise
+                self._mark_schema_missing("table:project_proposals")
+                return _fallback()
+
+        return self._cached((user_id, project_id, "proposal_versions"), _load)
 
     def get_latest_proposal_version(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("project_proposals")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("version_number", desc=True)
-                .limit(1)
-                .execute()
-            )
-            return res.data[0] if res.data else None
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
-            versions = self.list_proposal_versions_for_project(project_id, user_id)
-            return versions[0] if versions else None
+        versions = self.list_proposal_versions_for_project(project_id, user_id)
+        return versions[0] if versions else None
 
     # --- Internal Snapshot Fallback Helper ---
     def _list_snapshot_items(
         self, event_type: str, project_id: Optional[str] = None, user_id: Optional[str] = None
     ) -> List[Dict[str, Any]]:
+        if project_id and user_id:
+            return [
+                r["metadata"]
+                for r in self._fetch_project_audit_rows(project_id, user_id)
+                if r.get("event_type") == event_type and isinstance(r.get("metadata"), dict)
+            ]
         q = self.client.table("audit_logs").select("metadata, created_at").eq("event_type", event_type)
         if project_id:
             q = q.eq("project_id", project_id)
@@ -938,6 +1121,53 @@ class SupabaseRepository(DatabaseRepository):
         return [r["metadata"] for r in (res.data or []) if isinstance(r.get("metadata"), dict)]
 
     # --- Client Collaboration Portal ---
+    def _opt_list(
+        self,
+        cache_tag: str,
+        table: str,
+        project_id: str,
+        user_id: str,
+        snap_event: str,
+        order_col: str = "created_at",
+        dedup_by_id: bool = False,
+        sort_key: Optional[str] = None,
+    ) -> List[Dict[str, Any]]:
+        def _load() -> List[Dict[str, Any]]:
+            def _fallback() -> List[Dict[str, Any]]:
+                items = self._list_snapshot_items(snap_event, project_id=project_id, user_id=user_id)
+                if dedup_by_id:
+                    by_id: Dict[str, Dict[str, Any]] = {}
+                    for item in reversed(items):
+                        if item.get("id"):
+                            by_id[item["id"]] = item
+                    items = list(by_id.values())
+                sk = sort_key or order_col
+                items.sort(
+                    key=lambda x: int(x.get(sk, 0)) if sort_key == "version_number" else str(x.get(sk, "")),
+                    reverse=True,
+                )
+                return items
+
+            if self._is_schema_missing(f"table:{table}"):
+                return _fallback()
+            try:
+                res = (
+                    self.client.table(table)
+                    .select("*")
+                    .eq("project_id", project_id)
+                    .eq("user_id", user_id)
+                    .order(order_col, desc=True)
+                    .execute()
+                )
+                return res.data or []
+            except Exception as exc:
+                if not self._is_missing_table_error(exc):
+                    raise
+                self._mark_schema_missing(f"table:{table}")
+                return _fallback()
+
+        return self._cached((user_id, project_id, cache_tag), _load)
+
     def create_share_link(
         self,
         project_id: str,
@@ -965,12 +1195,9 @@ class SupabaseRepository(DatabaseRepository):
             "last_accessed_at": None,
             "access_count": 0,
         }
-        try:
-            res = self.client.table("client_share_links").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snap = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -981,31 +1208,37 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snap
 
-    def list_share_links_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:client_share_links"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("client_share_links")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("client_share_links").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            # Merge latest state by link id
-            items = self._list_snapshot_items("ROUND3_SHARE_LINK_SNAPSHOT", project_id=project_id, user_id=user_id)
-            by_id: Dict[str, Dict[str, Any]] = {}
-            for item in reversed(items):
-                if item.get("id"):
-                    by_id[item["id"]] = item
-            out = list(by_id.values())
-            out.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
-            return out
+            self._mark_schema_missing("table:client_share_links")
+            return _fallback()
+
+    def list_share_links_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        return self._opt_list(
+            "share_links",
+            "client_share_links",
+            project_id,
+            user_id,
+            "ROUND3_SHARE_LINK_SNAPSHOT",
+            dedup_by_id=True,
+        )
 
     def get_share_link_by_id(self, link_id: str, user_id: str) -> Optional[Dict[str, Any]]:
+        def _fallback() -> Optional[Dict[str, Any]]:
+            items = self._list_snapshot_items("ROUND3_SHARE_LINK_SNAPSHOT", user_id=user_id)
+            for item in items:
+                if item.get("id") == link_id:
+                    return item
+            return None
+
+        if self._is_schema_missing("table:client_share_links"):
+            return _fallback()
         try:
             res = (
                 self.client.table("client_share_links")
@@ -1019,43 +1252,46 @@ class SupabaseRepository(DatabaseRepository):
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            items = self._list_snapshot_items("ROUND3_SHARE_LINK_SNAPSHOT", user_id=user_id)
-            for item in items:
-                if item.get("id") == link_id:
-                    return item
-            return None
+            self._mark_schema_missing("table:client_share_links")
+            return _fallback()
 
     def get_share_link_by_token_hash(self, token_hash: str) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("client_share_links")
-                .select("*")
-                .eq("token_hash", token_hash)
-                .limit(1)
-                .execute()
-            )
-            return res.data[0] if res.data else None
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
-            res = (
-                self.client.table("audit_logs")
-                .select("metadata, created_at")
-                .eq("event_type", "ROUND3_SHARE_LINK_SNAPSHOT")
-                .eq("summary", token_hash)
-                .order("created_at", desc=True)
-                .limit(1)
-                .execute()
-            )
-            return res.data[0]["metadata"] if res.data else None
+        def _load() -> Optional[Dict[str, Any]]:
+            def _fallback() -> Optional[Dict[str, Any]]:
+                res = (
+                    self.client.table("audit_logs")
+                    .select("metadata, created_at")
+                    .eq("event_type", "ROUND3_SHARE_LINK_SNAPSHOT")
+                    .eq("summary", token_hash)
+                    .order("created_at", desc=True)
+                    .limit(1)
+                    .execute()
+                )
+                return res.data[0]["metadata"] if res.data else None
+
+            if self._is_schema_missing("table:client_share_links"):
+                return _fallback()
+            try:
+                res = (
+                    self.client.table("client_share_links")
+                    .select("*")
+                    .eq("token_hash", token_hash)
+                    .limit(1)
+                    .execute()
+                )
+                return res.data[0] if res.data else None
+            except Exception as exc:
+                if not self._is_missing_table_error(exc):
+                    raise
+                self._mark_schema_missing("table:client_share_links")
+                return _fallback()
+
+        return self._cached(("*", "*", "share_token", token_hash), _load)
 
     def update_share_link(self, link_id: str, fields: Dict[str, Any]) -> Optional[Dict[str, Any]]:
-        try:
-            res = self.client.table("client_share_links").update(fields).eq("id", link_id).execute()
-            return res.data[0] if res.data else None
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate()
+
+        def _fallback() -> Optional[Dict[str, Any]]:
             items = self._list_snapshot_items("ROUND3_SHARE_LINK_SNAPSHOT")
             for item in items:
                 if item.get("id") == link_id:
@@ -1069,6 +1305,17 @@ class SupabaseRepository(DatabaseRepository):
                     )
                     return updated
             return None
+
+        if self._is_schema_missing("table:client_share_links"):
+            return _fallback()
+        try:
+            res = self.client.table("client_share_links").update(fields).eq("id", link_id).execute()
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            self._mark_schema_missing("table:client_share_links")
+            return _fallback()
 
     def create_client_response(
         self,
@@ -1097,12 +1344,9 @@ class SupabaseRepository(DatabaseRepository):
             "revalidation_summary": revalidation_summary or {},
             "review_status": "PENDING_OWNER_REVIEW",
         }
-        try:
-            res = self.client.table("client_responses").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snap = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -1113,44 +1357,33 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snap
 
-    def list_client_responses_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:client_responses"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("client_responses")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("client_responses").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            items = self._list_snapshot_items("ROUND3_CLIENT_RESPONSE_SNAPSHOT", project_id=project_id, user_id=user_id)
-            by_id: Dict[str, Dict[str, Any]] = {}
-            for item in reversed(items):
-                if item.get("id"):
-                    by_id[item["id"]] = item
-            out = list(by_id.values())
-            out.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
-            return out
+            self._mark_schema_missing("table:client_responses")
+            return _fallback()
+
+    def list_client_responses_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        return self._opt_list(
+            "client_responses",
+            "client_responses",
+            project_id,
+            user_id,
+            "ROUND3_CLIENT_RESPONSE_SNAPSHOT",
+            dedup_by_id=True,
+        )
 
     def update_client_response(
         self, response_id: str, user_id: str, fields: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("client_responses")
-                .update(fields)
-                .eq("id", response_id)
-                .eq("user_id", user_id)
-                .execute()
-            )
-            return res.data[0] if res.data else None
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id)
+
+        def _fallback() -> Optional[Dict[str, Any]]:
             items = self._list_snapshot_items("ROUND3_CLIENT_RESPONSE_SNAPSHOT", user_id=user_id)
             for item in items:
                 if item.get("id") == response_id:
@@ -1164,6 +1397,23 @@ class SupabaseRepository(DatabaseRepository):
                     )
                     return updated
             return None
+
+        if self._is_schema_missing("table:client_responses"):
+            return _fallback()
+        try:
+            res = (
+                self.client.table("client_responses")
+                .update(fields)
+                .eq("id", response_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            self._mark_schema_missing("table:client_responses")
+            return _fallback()
 
     def create_client_approval(
         self,
@@ -1189,12 +1439,9 @@ class SupabaseRepository(DatabaseRepository):
             "client_name": client_name,
             "comment": comment,
         }
-        try:
-            res = self.client.table("client_approvals").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snap = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -1205,21 +1452,25 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snap
 
-    def list_client_approvals_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:client_approvals"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("client_approvals")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("client_approvals").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            return self._list_snapshot_items("ROUND3_CLIENT_APPROVAL_SNAPSHOT", project_id=project_id, user_id=user_id)
+            self._mark_schema_missing("table:client_approvals")
+            return _fallback()
+
+    def list_client_approvals_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        return self._opt_list(
+            "client_approvals",
+            "client_approvals",
+            project_id,
+            user_id,
+            "ROUND3_CLIENT_APPROVAL_SNAPSHOT",
+        )
 
     # --- Requirement Versions, Reviewer Comments & Impact Records ---
     def create_requirement_version(
@@ -1239,12 +1490,9 @@ class SupabaseRepository(DatabaseRepository):
             "trigger_event": trigger_event,
             "requirements_snapshot": requirements_snapshot,
         }
-        try:
-            res = self.client.table("requirement_versions").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snap = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -1255,23 +1503,27 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snap
 
-    def list_requirement_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:requirement_versions"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("requirement_versions")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("version_number", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("requirement_versions").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            items = self._list_snapshot_items("ROUND3_REQ_VERSION_SNAPSHOT", project_id=project_id, user_id=user_id)
-            items.sort(key=lambda x: int(x.get("version_number", 0)), reverse=True)
-            return items
+            self._mark_schema_missing("table:requirement_versions")
+            return _fallback()
+
+    def list_requirement_versions_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        return self._opt_list(
+            "req_versions",
+            "requirement_versions",
+            project_id,
+            user_id,
+            "ROUND3_REQ_VERSION_SNAPSHOT",
+            order_col="version_number",
+            sort_key="version_number",
+        )
 
     def create_reviewer_comment(
         self,
@@ -1293,12 +1545,9 @@ class SupabaseRepository(DatabaseRepository):
             "status": "OPEN",
             "resolved_at": None,
         }
-        try:
-            res = self.client.table("reviewer_comments").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snap = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -1309,44 +1558,33 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snap
 
-    def list_reviewer_comments_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:reviewer_comments"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("reviewer_comments")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("reviewer_comments").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            items = self._list_snapshot_items("ROUND3_REVIEWER_COMMENT_SNAPSHOT", project_id=project_id, user_id=user_id)
-            by_id: Dict[str, Dict[str, Any]] = {}
-            for item in reversed(items):
-                if item.get("id"):
-                    by_id[item["id"]] = item
-            out = list(by_id.values())
-            out.sort(key=lambda x: str(x.get("created_at", "")), reverse=True)
-            return out
+            self._mark_schema_missing("table:reviewer_comments")
+            return _fallback()
+
+    def list_reviewer_comments_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        return self._opt_list(
+            "reviewer_comments",
+            "reviewer_comments",
+            project_id,
+            user_id,
+            "ROUND3_REVIEWER_COMMENT_SNAPSHOT",
+            dedup_by_id=True,
+        )
 
     def update_reviewer_comment(
         self, comment_id: str, user_id: str, fields: Dict[str, Any]
     ) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("reviewer_comments")
-                .update(fields)
-                .eq("id", comment_id)
-                .eq("user_id", user_id)
-                .execute()
-            )
-            return res.data[0] if res.data else None
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id)
+
+        def _fallback() -> Optional[Dict[str, Any]]:
             items = self._list_snapshot_items("ROUND3_REVIEWER_COMMENT_SNAPSHOT", user_id=user_id)
             for item in items:
                 if item.get("id") == comment_id:
@@ -1360,6 +1598,23 @@ class SupabaseRepository(DatabaseRepository):
                     )
                     return updated
             return None
+
+        if self._is_schema_missing("table:reviewer_comments"):
+            return _fallback()
+        try:
+            res = (
+                self.client.table("reviewer_comments")
+                .update(fields)
+                .eq("id", comment_id)
+                .eq("user_id", user_id)
+                .execute()
+            )
+            return res.data[0] if res.data else None
+        except Exception as exc:
+            if not self._is_missing_table_error(exc):
+                raise
+            self._mark_schema_missing("table:reviewer_comments")
+            return _fallback()
 
     def create_change_impact_record(
         self,
@@ -1381,12 +1636,9 @@ class SupabaseRepository(DatabaseRepository):
             "updated_request_text": updated_request_text,
             "summary": summary,
         }
-        try:
-            res = self.client.table("change_impact_records").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snap = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -1397,39 +1649,52 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snap
 
-    def list_change_impact_records_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:change_impact_records"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("change_impact_records")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("change_impact_records").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            return self._list_snapshot_items("ROUND3_IMPACT_RECORD_SNAPSHOT", project_id=project_id, user_id=user_id)
+            self._mark_schema_missing("table:change_impact_records")
+            return _fallback()
+
+    def list_change_impact_records_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        return self._opt_list(
+            "impact_records",
+            "change_impact_records",
+            project_id,
+            user_id,
+            "ROUND3_IMPACT_RECORD_SNAPSHOT",
+        )
 
     # --- Notifications & Communication Logs ---
     def get_notification_preferences(self, project_id: str, user_id: str) -> Optional[Dict[str, Any]]:
-        try:
-            res = (
-                self.client.table("notification_preferences")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .limit(1)
-                .execute()
-            )
-            return res.data[0] if res.data else None
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
-            items = self._list_snapshot_items("ROUND3_NOTIF_PREF_SNAPSHOT", project_id=project_id, user_id=user_id)
-            return items[0] if items else None
+        def _load() -> Optional[Dict[str, Any]]:
+            def _fallback() -> Optional[Dict[str, Any]]:
+                items = self._list_snapshot_items("ROUND3_NOTIF_PREF_SNAPSHOT", project_id=project_id, user_id=user_id)
+                return items[0] if items else None
+
+            if self._is_schema_missing("table:notification_preferences"):
+                return _fallback()
+            try:
+                res = (
+                    self.client.table("notification_preferences")
+                    .select("*")
+                    .eq("project_id", project_id)
+                    .eq("user_id", user_id)
+                    .limit(1)
+                    .execute()
+                )
+                return res.data[0] if res.data else None
+            except Exception as exc:
+                if not self._is_missing_table_error(exc):
+                    raise
+                self._mark_schema_missing("table:notification_preferences")
+                return _fallback()
+
+        return self._cached((user_id, project_id, "notif_prefs"), _load)
 
     def upsert_notification_preferences(
         self, project_id: str, user_id: str, fields: Dict[str, Any]
@@ -1448,6 +1713,20 @@ class SupabaseRepository(DatabaseRepository):
             "last_reminded_at": fields.get("last_reminded_at", existing.get("last_reminded_at") if existing else None),
             "updated_at": _utc_now(),
         }
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
+            self.create_audit_log(
+                user_id=user_id,
+                project_id=project_id,
+                event_type="ROUND3_NOTIF_PREF_SNAPSHOT",
+                summary=project_id,
+                metadata=merged,
+            )
+            return merged
+
+        if self._is_schema_missing("table:notification_preferences"):
+            return _fallback()
         try:
             if existing:
                 res = (
@@ -1463,14 +1742,8 @@ class SupabaseRepository(DatabaseRepository):
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            self.create_audit_log(
-                user_id=user_id,
-                project_id=project_id,
-                event_type="ROUND3_NOTIF_PREF_SNAPSHOT",
-                summary=project_id,
-                metadata=merged,
-            )
-            return merged
+            self._mark_schema_missing("table:notification_preferences")
+            return _fallback()
 
     def create_communication_log(
         self,
@@ -1504,12 +1777,9 @@ class SupabaseRepository(DatabaseRepository):
             "retry_count": retry_count,
             "error_message": error_message,
         }
-        try:
-            res = self.client.table("communication_logs").insert(payload).execute()
-            return res.data[0]
-        except Exception as exc:
-            if not self._is_missing_table_error(exc):
-                raise
+        self._invalidate(user_id=user_id, project_id=project_id)
+
+        def _fallback() -> Dict[str, Any]:
             snap = {**payload, "created_at": _utc_now()}
             self.create_audit_log(
                 user_id=user_id,
@@ -1520,18 +1790,22 @@ class SupabaseRepository(DatabaseRepository):
             )
             return snap
 
-    def list_communication_logs_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        if self._is_schema_missing("table:communication_logs"):
+            return _fallback()
         try:
-            res = (
-                self.client.table("communication_logs")
-                .select("*")
-                .eq("project_id", project_id)
-                .eq("user_id", user_id)
-                .order("created_at", desc=True)
-                .execute()
-            )
-            return res.data or []
+            res = self.client.table("communication_logs").insert(payload).execute()
+            return res.data[0]
         except Exception as exc:
             if not self._is_missing_table_error(exc):
                 raise
-            return self._list_snapshot_items("ROUND3_COMM_LOG_SNAPSHOT", project_id=project_id, user_id=user_id)
+            self._mark_schema_missing("table:communication_logs")
+            return _fallback()
+
+    def list_communication_logs_for_project(self, project_id: str, user_id: str) -> List[Dict[str, Any]]:
+        return self._opt_list(
+            "comm_logs",
+            "communication_logs",
+            project_id,
+            user_id,
+            "ROUND3_COMM_LOG_SNAPSHOT",
+        )

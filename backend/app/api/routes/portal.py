@@ -3,6 +3,7 @@ from typing import Any, Dict, List
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Request
 
+from app.core.concurrency import run_parallel
 from app.core.config import get_settings
 from app.core.errors import NotFoundError
 from app.core.rate_limit import enforce_rate_limit
@@ -156,12 +157,14 @@ def get_client_activity(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> Dict[str, Any]:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, links, responses, approvals = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_share_links_for_project(project_id, current_user["id"]),
+        lambda: repo.list_client_responses_for_project(project_id, current_user["id"]),
+        lambda: repo.list_client_approvals_for_project(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
-    links = repo.list_share_links_for_project(project_id, current_user["id"])
-    responses = repo.list_client_responses_for_project(project_id, current_user["id"])
-    approvals = repo.list_client_approvals_for_project(project_id, current_user["id"])
     return {
         "share_links": [_to_share_link_out(lk).model_dump() for lk in links],
         "responses": [ClientResponseOut(**r).model_dump() for r in responses],

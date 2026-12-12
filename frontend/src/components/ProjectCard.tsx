@@ -1,6 +1,7 @@
 import React from "react";
 import Link from "next/link";
 import { ArrowRight, MessageSquareMore, Trash2 } from "lucide-react";
+import { api } from "@/lib/api";
 import type { ProjectSummary } from "@/types/briefready";
 import { CompletenessIndicator } from "@/components/CompletenessIndicator";
 import { ProjectStatusBadge } from "@/components/StatusBadge";
@@ -25,6 +26,8 @@ export const ProjectCard = React.memo(function ProjectCard({ project, onDelete }
           <div className="min-w-0">
             <Link
               href={`/projects/${project.id}`}
+              onMouseEnter={() => api.prefetchForHref(`/projects/${project.id}`)}
+              onFocus={() => api.prefetchForHref(`/projects/${project.id}`)}
               className="text-base font-semibold text-[#102449] hover:text-[#087E98] transition line-clamp-1"
             >
               {project.title}
@@ -95,6 +98,8 @@ export const ProjectCard = React.memo(function ProjectCard({ project, onDelete }
           )}
           <Link
             href={`/projects/${project.id}`}
+            onMouseEnter={() => api.prefetchForHref(`/projects/${project.id}`)}
+            onFocus={() => api.prefetchForHref(`/projects/${project.id}`)}
             className="inline-flex items-center gap-1 font-semibold text-[#087E98] hover:text-[#06C8D8]"
           >
             Open <ArrowRight className="w-3.5 h-3.5" />

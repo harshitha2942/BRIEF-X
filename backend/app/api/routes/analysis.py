@@ -1,10 +1,10 @@
-from concurrent.futures import ThreadPoolExecutor
 import threading
 import uuid
 from typing import Dict
 
 from fastapi import APIRouter, Depends, Query
 
+from app.core.concurrency import run_parallel
 from app.core.errors import AIProviderUnavailableError, AIResponseValidationError, NotFoundError
 from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
@@ -210,15 +210,13 @@ def get_analysis(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> AnalysisOut:
-    with ThreadPoolExecutor(max_workers=3) as pool:
-        f_proj = pool.submit(repo.get_project_for_user, project_id, current_user["id"])
-        f_reqs = pool.submit(repo.list_requirements_for_project, project_id, current_user["id"])
-        f_qs = pool.submit(repo.list_questions_for_project, project_id, current_user["id"])
-        project = f_proj.result()
-        if not project:
-            raise NotFoundError("Project not found.")
-        reqs = f_reqs.result()
-        questions = f_qs.result()
+    project, reqs, questions = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_requirements_for_project(project_id, current_user["id"]),
+        lambda: repo.list_questions_for_project(project_id, current_user["id"]),
+    )
+    if not project:
+        raise NotFoundError("Project not found.")
 
     _, _, validation_res = get_validation_service().validate_project(project, reqs, questions)
     return AnalysisOut(

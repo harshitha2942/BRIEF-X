@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import {
@@ -26,6 +26,7 @@ import {
   User as UserIcon,
   X,
 } from "lucide-react";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth-context";
 import { BriefReadyLogo } from "@/components/BriefReadyLogo";
 import { LoadingCard } from "@/components/FeedbackBanner";
@@ -47,7 +48,7 @@ interface SidebarNavProps {
   onLogout: () => void;
 }
 
-function SidebarNav({
+const SidebarNav = React.memo(function SidebarNav({
   mainNav,
   projectNav,
   projectTitle,
@@ -86,6 +87,8 @@ function SidebarNav({
                 key={item.href}
                 href={item.href}
                 onClick={onNavigate}
+                onMouseEnter={() => api.prefetchForHref(item.href)}
+                onFocus={() => api.prefetchForHref(item.href)}
                 className={`flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-medium transition ${
                   active
                     ? "bg-gradient-to-r from-[#06C8D8]/25 to-[#22D3EE]/15 text-[#22D3EE] border border-[#06C8D8]/40 shadow-sm"
@@ -112,6 +115,8 @@ function SidebarNav({
                   key={item.href}
                   href={item.href}
                   onClick={onNavigate}
+                  onMouseEnter={() => api.prefetchForHref(item.href)}
+                  onFocus={() => api.prefetchForHref(item.href)}
                   className={`flex items-center gap-3 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-medium transition ${
                     active
                       ? "bg-[#06C8D8]/20 text-[#22D3EE] border border-[#06C8D8]/40"
@@ -195,7 +200,7 @@ function SidebarNav({
       </div>
     </div>
   );
-}
+});
 
 interface AppShellProps {
   children: React.ReactNode;
@@ -209,11 +214,57 @@ export function AppShell({ children, projectId, projectTitle }: AppShellProps) {
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
 
+  const closeMobile = useCallback(() => setMobileOpen(false), []);
+
+  const mainNav: NavItem[] = useMemo(
+    () => [
+      { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+      { href: "/projects/new", label: "New Request", icon: FilePlus2 },
+      { href: "/projects", label: "My Requests", icon: FolderKanban },
+      { href: "/settings", label: "Settings", icon: Settings },
+    ],
+    []
+  );
+
+  const projectNav: NavItem[] = useMemo(
+    () =>
+      projectId
+        ? [
+            { href: `/projects/${projectId}`, label: "Overview", icon: Sparkles },
+            { href: `/projects/${projectId}/analysis`, label: "Analysis & Review", icon: SearchCheck },
+            { href: `/projects/${projectId}/clarifications`, label: "Clarifications", icon: MessageSquareMore },
+            { href: `/projects/${projectId}/brief`, label: "Project Brief", icon: FileText },
+            { href: `/projects/${projectId}/scope`, label: "Scope Generator", icon: Layers },
+            { href: `/projects/${projectId}/proposal`, label: "Proposal Generator", icon: Briefcase },
+            { href: `/projects/${projectId}/collaboration`, label: "Client Portal", icon: Share2 },
+            { href: `/projects/${projectId}/compare`, label: "Compare & Impact", icon: GitCompare },
+            { href: `/projects/${projectId}/notifications`, label: "Notifications", icon: Bell },
+            { href: `/projects/${projectId}/history`, label: "Version History", icon: History },
+          ]
+        : [],
+    [projectId]
+  );
+
   useEffect(() => {
     if (!loading && !user) {
       router.push("/login");
     }
   }, [loading, user, router]);
+
+  useEffect(() => {
+    if (!user) return;
+    for (const item of mainNav) {
+      router.prefetch(item.href);
+    }
+    for (const item of projectNav) {
+      router.prefetch(item.href);
+    }
+    if (!projectId) return;
+    const timer = window.setTimeout(() => {
+      api.warmProjectWorkspace(projectId);
+    }, 350);
+    return () => window.clearTimeout(timer);
+  }, [user, projectId, mainNav, projectNav, router]);
 
   if (loading || !user) {
     return (
@@ -224,28 +275,6 @@ export function AppShell({ children, projectId, projectTitle }: AppShellProps) {
       </div>
     );
   }
-
-  const mainNav: NavItem[] = [
-    { href: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
-    { href: "/projects/new", label: "New Request", icon: FilePlus2 },
-    { href: "/projects", label: "My Requests", icon: FolderKanban },
-    { href: "/settings", label: "Settings", icon: Settings },
-  ];
-
-  const projectNav: NavItem[] = projectId
-    ? [
-        { href: `/projects/${projectId}`, label: "Overview", icon: Sparkles },
-        { href: `/projects/${projectId}/analysis`, label: "Analysis & Review", icon: SearchCheck },
-        { href: `/projects/${projectId}/clarifications`, label: "Clarifications", icon: MessageSquareMore },
-        { href: `/projects/${projectId}/brief`, label: "Project Brief", icon: FileText },
-        { href: `/projects/${projectId}/scope`, label: "Scope Generator", icon: Layers },
-        { href: `/projects/${projectId}/proposal`, label: "Proposal Generator", icon: Briefcase },
-        { href: `/projects/${projectId}/collaboration`, label: "Client Portal", icon: Share2 },
-        { href: `/projects/${projectId}/compare`, label: "Compare & Impact", icon: GitCompare },
-        { href: `/projects/${projectId}/notifications`, label: "Notifications", icon: Bell },
-        { href: `/projects/${projectId}/history`, label: "Version History", icon: History },
-      ]
-    : [];
 
   return (
     <div className="min-h-screen bg-[#F1F7FF] text-[#102449] flex">
@@ -258,7 +287,7 @@ export function AppShell({ children, projectId, projectTitle }: AppShellProps) {
             projectTitle={projectTitle}
             pathname={pathname}
             user={user}
-            onNavigate={() => setMobileOpen(false)}
+            onNavigate={closeMobile}
             onLogout={logout}
           />
         </div>
@@ -286,7 +315,7 @@ export function AppShell({ children, projectId, projectTitle }: AppShellProps) {
               projectTitle={projectTitle}
               pathname={pathname}
               user={user}
-              onNavigate={() => setMobileOpen(false)}
+              onNavigate={closeMobile}
               onLogout={logout}
             />
           </aside>

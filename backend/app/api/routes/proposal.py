@@ -1,11 +1,11 @@
 import re
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Body, Depends, Query
 from fastapi.responses import Response
 
+from app.core.concurrency import run_parallel
 from app.core.errors import NotFoundError
 from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
@@ -35,19 +35,14 @@ def create_or_update_proposal(
     repo: DatabaseRepository = Depends(get_repository),
     llm: LLMProvider = Depends(get_llm_provider),
 ) -> ProposalVersionOut:
-    with ThreadPoolExecutor(max_workers=4) as pool:
-        f_proj = pool.submit(repo.get_project_for_user, project_id, current_user["id"])
-        f_reqs = pool.submit(repo.list_requirements_for_project, project_id, current_user["id"])
-        f_brief = pool.submit(repo.get_latest_brief_version, project_id, current_user["id"])
-        f_scope = pool.submit(repo.get_latest_scope_version, project_id, current_user["id"])
-
-        project = f_proj.result()
-        if not project:
-            raise NotFoundError("Project not found.")
-
-        reqs = f_reqs.result()
-        latest_brief = f_brief.result()
-        latest_scope = f_scope.result()
+    project, reqs, latest_brief, latest_scope = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_requirements_for_project(project_id, current_user["id"]),
+        lambda: repo.get_latest_brief_version(project_id, current_user["id"]),
+        lambda: repo.get_latest_scope_version(project_id, current_user["id"]),
+    )
+    if not project:
+        raise NotFoundError("Project not found.")
 
     req_body = payload or ProposalCreateOrUpdateRequest()
 
@@ -125,10 +120,12 @@ def get_latest_proposal(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> ProposalVersionOut:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, latest = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.get_latest_proposal_version(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
-    latest = repo.get_latest_proposal_version(project_id, current_user["id"])
     if not latest:
         raise NotFoundError("No proposal has been generated for this project yet.")
     return ProposalVersionOut(**latest)
@@ -140,10 +137,12 @@ def list_proposal_versions(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> List[ProposalVersionOut]:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, versions = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_proposal_versions_for_project(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
-    versions = repo.list_proposal_versions_for_project(project_id, current_user["id"])
     return [ProposalVersionOut(**v) for v in versions]
 
 

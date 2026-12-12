@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, status
 
+from app.core.config import get_settings
 from app.core.errors import AuthenticationError, BriefReadyError
 from app.core.security import create_access_token, get_current_user, hash_password, verify_password
 from app.db.base import DatabaseRepository
@@ -8,6 +9,14 @@ from app.db.supabase_repo import SupabaseRepository
 from app.models.schemas import AuthResponse, LoginRequest, SignupRequest, UserOut
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
+
+
+def _user_out(user_record: dict) -> UserOut:
+    settings = get_settings()
+    demo_email = (settings.demo_user_email or "").strip().lower()
+    email = (user_record.get("email") or "").strip().lower()
+    is_demo = bool(demo_email and email == demo_email)
+    return UserOut(**user_record, is_demo=is_demo)
 
 
 @router.post("/signup", response_model=AuthResponse, status_code=status.HTTP_201_CREATED)
@@ -52,7 +61,7 @@ def signup(payload: SignupRequest, repo: DatabaseRepository = Depends(get_reposi
                 event_type="USER_SIGNUP",
                 summary=f"User {user_record['email']} signed up.",
             )
-            return AuthResponse(access_token=token, user=UserOut(**user_record))
+            return AuthResponse(access_token=token, user=_user_out(user_record))
         except BriefReadyError:
             raise
         except Exception as exc:
@@ -89,7 +98,7 @@ def signup(payload: SignupRequest, repo: DatabaseRepository = Depends(get_reposi
         event_type="USER_SIGNUP",
         summary=f"User {user_record['email']} signed up.",
     )
-    return AuthResponse(access_token=token, user=UserOut(**user_record))
+    return AuthResponse(access_token=token, user=_user_out(user_record))
 
 
 @router.post("/login", response_model=AuthResponse)
@@ -116,7 +125,7 @@ def login(payload: LoginRequest, repo: DatabaseRepository = Depends(get_reposito
             )
             return AuthResponse(
                 access_token=auth_res.session.access_token,
-                user=UserOut(**user_record),
+                user=_user_out(user_record),
             )
         except AuthenticationError:
             raise
@@ -132,9 +141,9 @@ def login(payload: LoginRequest, repo: DatabaseRepository = Depends(get_reposito
         event_type="USER_LOGIN",
         summary=f"User {user_record['email']} logged in.",
     )
-    return AuthResponse(access_token=token, user=UserOut(**user_record))
+    return AuthResponse(access_token=token, user=_user_out(user_record))
 
 
 @router.get("/me", response_model=UserOut)
 def me(current_user: dict = Depends(get_current_user)) -> UserOut:
-    return UserOut(**current_user)
+    return _user_out(current_user)

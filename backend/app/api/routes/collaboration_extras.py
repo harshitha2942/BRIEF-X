@@ -1,9 +1,9 @@
-from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query
 
+from app.core.concurrency import run_parallel
 from app.core.errors import NotFoundError
 from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
@@ -31,22 +31,16 @@ def compare_project_versions(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> VersionCompareOut:
-    with ThreadPoolExecutor(max_workers=5) as pool:
-        f_proj = pool.submit(repo.get_project_for_user, project_id, current_user["id"])
-        f_reqs = pool.submit(repo.list_requirements_for_project, project_id, current_user["id"])
-        f_rvers = pool.submit(repo.list_requirement_versions_for_project, project_id, current_user["id"])
-        f_briefs = pool.submit(repo.list_brief_versions_for_project, project_id, current_user["id"])
-        f_scopes = pool.submit(repo.list_scope_versions_for_project, project_id, current_user["id"])
-        f_props = pool.submit(repo.list_proposal_versions_for_project, project_id, current_user["id"])
-
-        project = f_proj.result()
-        if not project:
-            raise NotFoundError("Project not found.")
-        reqs = f_reqs.result()
-        rvers = f_rvers.result()
-        briefs = f_briefs.result()
-        scopes = f_scopes.result()
-        props = f_props.result()
+    project, reqs, rvers, briefs, scopes, props = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_requirements_for_project(project_id, current_user["id"]),
+        lambda: repo.list_requirement_versions_for_project(project_id, current_user["id"]),
+        lambda: repo.list_brief_versions_for_project(project_id, current_user["id"]),
+        lambda: repo.list_scope_versions_for_project(project_id, current_user["id"]),
+        lambda: repo.list_proposal_versions_for_project(project_id, current_user["id"]),
+    )
+    if not project:
+        raise NotFoundError("Project not found.")
 
     return get_version_comparison_service().compare_project_versions(
         project_id=project_id,
@@ -99,10 +93,12 @@ def list_reviewer_comments(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> List[ReviewerCommentOut]:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, rows = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_reviewer_comments_for_project(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
-    rows = repo.list_reviewer_comments_for_project(project_id, current_user["id"])
     return [ReviewerCommentOut(**r) for r in rows]
 
 
@@ -199,10 +195,12 @@ def list_change_impact_records(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> List[ChangeImpactRecordOut]:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, rows = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_change_impact_records_for_project(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
-    rows = repo.list_change_impact_records_for_project(project_id, current_user["id"])
     return [
         ChangeImpactRecordOut(
             id=r["id"],

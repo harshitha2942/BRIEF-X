@@ -90,6 +90,7 @@ class UserOut(BaseModel):
     email: str
     full_name: str = ""
     created_at: datetime
+    is_demo: bool = False
 
 
 class AuthResponse(BaseModel):

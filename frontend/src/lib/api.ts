@@ -47,7 +47,8 @@ function buildApiUrl(path: string): string {
 }
 
 const TOKEN_KEY = "briefready_token";
-const CACHE_TTL_MS = 20_000;
+const CACHE_TTL_MS = 90_000;
+const NEGATIVE_404_TTL_MS = 60_000;
 
 interface CacheEntry {
   expiresAt: number;
@@ -55,12 +56,29 @@ interface CacheEntry {
 }
 
 const responseCache = new Map<string, CacheEntry>();
+const notFoundCache = new Map<string, number>();
 const inflightGets = new Map<string, Promise<unknown>>();
+const warmedProjects = new Map<string, number>();
+
+function setCacheEntry(path: string, data: unknown, ttlMs = CACHE_TTL_MS): void {
+  notFoundCache.delete(path);
+  responseCache.set(path, { expiresAt: Date.now() + ttlMs, data });
+}
+
+function seedProjectSummaryCache(list: ProjectSummary[]): void {
+  for (const proj of list) {
+    if (proj?.id) {
+      setCacheEntry(`/api/projects/${proj.id}`, proj);
+    }
+  }
+}
 
 export function clearApiCache(prefix?: string): void {
   if (!prefix) {
     responseCache.clear();
+    notFoundCache.clear();
     inflightGets.clear();
+    warmedProjects.clear();
     return;
   }
   for (const key of Array.from(responseCache.keys())) {
@@ -68,11 +86,26 @@ export function clearApiCache(prefix?: string): void {
       responseCache.delete(key);
     }
   }
+  for (const key of Array.from(notFoundCache.keys())) {
+    if (key.startsWith(prefix)) {
+      notFoundCache.delete(key);
+    }
+  }
   for (const key of Array.from(inflightGets.keys())) {
     if (key.startsWith(prefix)) {
       inflightGets.delete(key);
     }
   }
+}
+
+function invalidateProjectScope(projectId?: string): void {
+  if (!projectId) {
+    clearApiCache("/api/projects");
+    return;
+  }
+  clearApiCache(`/api/projects/${projectId}`);
+  clearApiCache("/api/projects?");
+  warmedProjects.delete(projectId);
 }
 
 export function getStoredToken(): string | null {
@@ -161,11 +194,23 @@ async function rawRequest<T>(
   return json as T;
 }
 
-async function cachedGet<T>(path: string, ttlMs = CACHE_TTL_MS): Promise<T> {
+async function cachedGet<T>(
+  path: string,
+  ttlMs = CACHE_TTL_MS,
+  cacheNotFound = false
+): Promise<T> {
   const now = Date.now();
   const cached = responseCache.get(path);
   if (cached && now < cached.expiresAt) {
     return cached.data as T;
+  }
+
+  if (cacheNotFound) {
+    const nfUntil = notFoundCache.get(path);
+    if (nfUntil && now < nfUntil) {
+      throw new ApiError("Resource not generated yet.", 404, "NOT_FOUND");
+    }
+    if (nfUntil) notFoundCache.delete(path);
   }
 
   const inflight = inflightGets.get(path);
@@ -175,8 +220,14 @@ async function cachedGet<T>(path: string, ttlMs = CACHE_TTL_MS): Promise<T> {
 
   const promise = rawRequest<T>(path, { method: "GET" })
     .then((data) => {
-      responseCache.set(path, { expiresAt: Date.now() + ttlMs, data });
+      setCacheEntry(path, data, ttlMs);
       return data;
+    })
+    .catch((err) => {
+      if (cacheNotFound && err instanceof ApiError && err.status === 404) {
+        notFoundCache.set(path, Date.now() + NEGATIVE_404_TTL_MS);
+      }
+      throw err;
     })
     .finally(() => {
       inflightGets.delete(path);
@@ -186,7 +237,94 @@ async function cachedGet<T>(path: string, ttlMs = CACHE_TTL_MS): Promise<T> {
   return promise;
 }
 
+function prefetchListProjects() {
+  return cachedGet<ProjectSummary[]>("/api/projects?limit=50&offset=0").then((list) => {
+    seedProjectSummaryCache(list);
+    return list;
+  });
+}
+
+function prefetchGetAnalysis(projectId: string) {
+  return cachedGet<AnalysisData>(`/api/projects/${projectId}/analysis`).then((res) => {
+    if (res?.project) setCacheEntry(`/api/projects/${projectId}`, res.project);
+    if (Array.isArray(res?.questions)) {
+      setCacheEntry(`/api/projects/${projectId}/questions`, res.questions);
+    }
+    if (Array.isArray(res?.requirements)) {
+      setCacheEntry(`/api/projects/${projectId}/requirements`, res.requirements);
+    }
+    return res;
+  });
+}
+
 export const api = {
+  prefetchForHref: (href: string) => {
+    if (!getStoredToken()) return;
+    if (href === "/dashboard" || href === "/projects") {
+      void prefetchListProjects().catch(() => null);
+      return;
+    }
+    const match = href.match(/^\/projects\/([^/?#]+)(?:\/([^/?#]+))?/);
+    if (!match || match[1] === "new") return;
+    const projectId = match[1];
+    const tab = match[2] || "";
+
+    void cachedGet<ProjectSummary>(`/api/projects/${projectId}`).catch(() => null);
+
+    switch (tab) {
+      case "":
+        void prefetchGetAnalysis(projectId).catch(() => null);
+        break;
+      case "analysis":
+        void prefetchGetAnalysis(projectId).catch(() => null);
+        void cachedGet<ReviewerCommentItem[]>(`/api/projects/${projectId}/comments`).catch(() => null);
+        break;
+      case "clarifications":
+        void cachedGet<Question[]>(`/api/projects/${projectId}/questions`).catch(() => null);
+        break;
+      case "brief":
+        void cachedGet<BriefVersion>(`/api/projects/${projectId}/brief`, CACHE_TTL_MS, true).catch(() => null);
+        break;
+      case "scope":
+        void cachedGet<ScopeVersion>(`/api/projects/${projectId}/scope`, CACHE_TTL_MS, true).catch(() => null);
+        break;
+      case "proposal":
+        void cachedGet<ScopeVersion>(`/api/projects/${projectId}/scope`, CACHE_TTL_MS, true).catch(() => null);
+        void cachedGet<ProposalVersion>(`/api/projects/${projectId}/proposal`, CACHE_TTL_MS, true).catch(() => null);
+        break;
+      case "collaboration":
+        void cachedGet<ClientActivityData>(`/api/projects/${projectId}/client-activity`).catch(() => null);
+        break;
+      case "compare":
+        void cachedGet<VersionCompareData>(`/api/projects/${projectId}/compare`).catch(() => null);
+        void cachedGet<ChangeImpactRecord[]>(`/api/projects/${projectId}/impact-analysis`).catch(() => null);
+        break;
+      case "notifications":
+        void cachedGet<NotificationPreference>(`/api/projects/${projectId}/notifications/preferences`).catch(() => null);
+        void cachedGet<NotificationDispatchSummary>(`/api/projects/${projectId}/notifications/logs`).catch(() => null);
+        break;
+      case "history":
+        void cachedGet<ProjectHistory>(`/api/projects/${projectId}/history`).catch(() => null);
+        break;
+    }
+  },
+
+  warmProjectWorkspace: (projectId: string) => {
+    if (!getStoredToken() || !projectId || projectId === "new") return;
+    const now = Date.now();
+    const last = warmedProjects.get(projectId) || 0;
+    if (now - last < 60_000) return;
+    warmedProjects.set(projectId, now);
+
+    void Promise.allSettled([
+      prefetchGetAnalysis(projectId),
+      cachedGet<BriefVersion>(`/api/projects/${projectId}/brief`, CACHE_TTL_MS, true),
+      cachedGet<ScopeVersion>(`/api/projects/${projectId}/scope`, CACHE_TTL_MS, true),
+      cachedGet<ProposalVersion>(`/api/projects/${projectId}/proposal`, CACHE_TTL_MS, true),
+      cachedGet<ProjectHistory>(`/api/projects/${projectId}/history`),
+    ]);
+  },
+
   health: () => cachedGet<HealthInfo>("/api/health", 30_000),
 
   signup: (email: string, password: string, full_name: string) =>
@@ -203,8 +341,11 @@ export const api = {
 
   me: () => cachedGet<User>("/api/auth/me", 30_000),
 
-  listProjects: (limit = 50, offset = 0) =>
-    cachedGet<ProjectSummary[]>(`/api/projects?limit=${limit}&offset=${offset}`),
+  listProjects: async (limit = 50, offset = 0) => {
+    const list = await cachedGet<ProjectSummary[]>(`/api/projects?limit=${limit}&offset=${offset}`);
+    seedProjectSummaryCache(list);
+    return list;
+  },
 
   getProject: (projectId: string) =>
     cachedGet<ProjectSummary>(`/api/projects/${projectId}`),
@@ -224,7 +365,7 @@ export const api = {
 
   deleteProject: async (projectId: string) => {
     await rawRequest<void>(`/api/projects/${projectId}`, { method: "DELETE" });
-    clearApiCache("/api/projects");
+    invalidateProjectScope(projectId);
   },
 
   extractDocument: (file: File) => {
@@ -245,12 +386,19 @@ export const api = {
     const res = await rawRequest<AnalysisData>(`/api/projects/${projectId}/analyze${qs}`, {
       method: "POST",
     });
-    clearApiCache(`/api/projects`);
+    invalidateProjectScope(projectId);
+    setCacheEntry(`/api/projects/${projectId}/analysis`, res);
+    if (res?.project) setCacheEntry(`/api/projects/${projectId}`, res.project);
+    if (Array.isArray(res?.questions)) {
+      setCacheEntry(`/api/projects/${projectId}/questions`, res.questions);
+    }
+    if (Array.isArray(res?.requirements)) {
+      setCacheEntry(`/api/projects/${projectId}/requirements`, res.requirements);
+    }
     return res;
   },
 
-  getAnalysis: (projectId: string) =>
-    cachedGet<AnalysisData>(`/api/projects/${projectId}/analysis`),
+  getAnalysis: (projectId: string) => prefetchGetAnalysis(projectId),
 
   listRequirements: (projectId: string, status?: string, search?: string) => {
     const params = new URLSearchParams();
@@ -301,7 +449,7 @@ export const api = {
   },
 
   getBrief: (projectId: string) =>
-    cachedGet<BriefVersion>(`/api/projects/${projectId}/brief`),
+    cachedGet<BriefVersion>(`/api/projects/${projectId}/brief`, CACHE_TTL_MS, true),
 
   saveBrief: async (
     projectId: string,
@@ -316,7 +464,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    clearApiCache("/api/projects");
+    invalidateProjectScope(projectId);
+    setCacheEntry(`/api/projects/${projectId}/brief`, res);
     return res;
   },
 
@@ -354,7 +503,7 @@ export const api = {
   },
 
   getScope: (projectId: string) =>
-    cachedGet<ScopeVersion>(`/api/projects/${projectId}/scope`),
+    cachedGet<ScopeVersion>(`/api/projects/${projectId}/scope`, CACHE_TTL_MS, true),
 
   listScopes: (projectId: string) =>
     cachedGet<ScopeVersion[]>(`/api/projects/${projectId}/scopes`),
@@ -372,12 +521,13 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    clearApiCache("/api/projects");
+    invalidateProjectScope(projectId);
+    setCacheEntry(`/api/projects/${projectId}/scope`, res);
     return res;
   },
 
   getProposal: (projectId: string) =>
-    cachedGet<ProposalVersion>(`/api/projects/${projectId}/proposal`),
+    cachedGet<ProposalVersion>(`/api/projects/${projectId}/proposal`, CACHE_TTL_MS, true),
 
   listProposals: (projectId: string) =>
     cachedGet<ProposalVersion[]>(`/api/projects/${projectId}/proposals`),
@@ -398,7 +548,8 @@ export const api = {
       method: "POST",
       body: JSON.stringify(payload),
     });
-    clearApiCache("/api/projects");
+    invalidateProjectScope(projectId);
+    setCacheEntry(`/api/projects/${projectId}/proposal`, res);
     return res;
   },
 

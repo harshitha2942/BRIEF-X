@@ -1,3 +1,7 @@
+from contextlib import asynccontextmanager
+import os
+import threading
+
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -21,6 +25,22 @@ from app.api.routes import (
 )
 from app.core.config import get_settings
 from app.core.errors import BriefReadyError
+from app.db.factory import get_repository
+from app.services.demo_seed_service import ensure_demo_account_on_startup
+
+
+@asynccontextmanager
+async def _lifespan(app_instance: FastAPI):
+    settings = get_settings()
+    if (
+        settings.demo_seed_on_startup
+        and settings.demo_user_password
+        and settings.active_storage_backend == "supabase"
+        and get_repository not in app_instance.dependency_overrides
+        and not os.environ.get("PYTEST_CURRENT_TEST")
+    ):
+        threading.Thread(target=ensure_demo_account_on_startup, daemon=True).start()
+    yield
 
 
 def create_app() -> FastAPI:
@@ -29,6 +49,7 @@ def create_app() -> FastAPI:
         title="BRIEFREADY API",
         description="AI-powered Requirement Intelligence & Clarification Platform (Team TRINETRA)",
         version="1.0.0",
+        lifespan=_lifespan,
     )
 
     app.add_middleware(

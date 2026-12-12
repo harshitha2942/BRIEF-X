@@ -4,6 +4,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Header, Query, Request
 from fastapi.responses import PlainTextResponse
 
+from app.core.concurrency import run_parallel
 from app.core.config import get_settings
 from app.core.errors import AuthenticationError, NotFoundError
 from app.core.security import get_current_user
@@ -47,10 +48,12 @@ def get_notification_preferences(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> NotificationPreferenceOut:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, pref = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.get_notification_preferences(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
-    pref = repo.get_notification_preferences(project_id, current_user["id"])
     return _to_pref_out(project_id, pref)
 
 
@@ -90,11 +93,13 @@ def list_communication_logs(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> NotificationDispatchSummaryOut:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, logs = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_communication_logs_for_project(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
     settings = get_settings()
-    logs = repo.list_communication_logs_for_project(project_id, current_user["id"])
     return NotificationDispatchSummaryOut(
         email_provider_configured=settings.email_configured,
         whatsapp_provider_configured=settings.whatsapp_configured,

@@ -76,6 +76,11 @@ class Settings(BaseSettings):
     whatsapp_template_name: str = "briefready_project_update"
     whatsapp_template_language: str = "en"
 
+    # Optional Demo Account (Backend-only seeding & non-secret indicator)
+    demo_user_email: str = "harshu@gmail.com"
+    demo_user_password: str = ""
+    demo_seed_on_startup: bool = True
+
     @property
     def cors_origin_list(self) -> List[str]:
         origins = [origin.strip().rstrip("/") for origin in self.cors_origins.split(",") if origin.strip()]

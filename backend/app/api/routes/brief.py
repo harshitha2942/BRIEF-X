@@ -2,6 +2,7 @@ from typing import Optional
 
 from fastapi import APIRouter, Body, Depends
 
+from app.core.concurrency import run_parallel
 from app.core.errors import NotFoundError
 from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
@@ -96,10 +97,12 @@ def get_latest_brief(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> BriefVersionOut:
-    project = repo.get_project_for_user(project_id, current_user["id"])
+    project, latest = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.get_latest_brief_version(project_id, current_user["id"]),
+    )
     if not project:
         raise NotFoundError("Project not found.")
-    latest = repo.get_latest_brief_version(project_id, current_user["id"])
     if not latest:
         raise NotFoundError("No brief has been generated for this project yet.")
     return BriefVersionOut(**latest)

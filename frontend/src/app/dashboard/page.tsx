@@ -17,9 +17,11 @@ import { ErrorBanner } from "@/components/FeedbackBanner";
 import { DashboardSkeleton } from "@/components/Skeletons";
 import { ProjectStatusBadge } from "@/components/StatusBadge";
 import { api } from "@/lib/api";
+import { useAuth } from "@/lib/auth-context";
 import type { ProjectSummary } from "@/types/briefready";
 
 export default function DashboardPage() {
+  const { user } = useAuth();
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -81,10 +83,17 @@ export default function DashboardPage() {
 
           <div className="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
             <div className="max-w-2xl space-y-4">
-              <span className="inline-flex items-center gap-2 rounded-full border border-[#BDEFF5] bg-white/90 px-3.5 py-1 text-xs font-semibold text-[#087E98] shadow-2xs">
-                <Sparkles className="h-3.5 w-3.5 text-[#06C8D8]" />
-                AI-Powered Project Brief Generator
-              </span>
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#BDEFF5] bg-white/90 px-3.5 py-1 text-xs font-semibold text-[#087E98] shadow-2xs">
+                  <Sparkles className="h-3.5 w-3.5 text-[#06C8D8]" />
+                  AI-Powered Project Brief Generator
+                </span>
+                {user?.is_demo && (
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-amber-200 bg-amber-50/95 px-3 py-1 text-xs font-semibold text-amber-800 shadow-2xs">
+                    Demo Account
+                  </span>
+                )}
+              </div>
 
               <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-[#102449]">
                 Welcome to BriefReady!

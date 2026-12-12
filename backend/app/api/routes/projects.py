@@ -1,9 +1,9 @@
-from concurrent.futures import ThreadPoolExecutor
 from typing import List
 
 from fastapi import APIRouter, Depends, File, Query, UploadFile, status
 from fastapi.concurrency import run_in_threadpool
 
+from app.core.concurrency import run_parallel
 from app.core.errors import NotFoundError
 from app.core.security import get_current_user
 from app.db.base import DatabaseRepository
@@ -149,13 +149,13 @@ def get_project(
     current_user: dict = Depends(get_current_user),
     repo: DatabaseRepository = Depends(get_repository),
 ) -> ProjectSummaryOut:
-    with ThreadPoolExecutor(max_workers=2) as pool:
-        f_proj = pool.submit(repo.get_project_for_user, project_id, current_user["id"])
-        f_agg = pool.submit(repo.list_project_summary_aggregates, current_user["id"], [project_id])
-        project = f_proj.result()
-        if not project:
-            raise NotFoundError("Project not found.")
-        stats = f_agg.result().get(project_id, {})
+    project, aggregates = run_parallel(
+        lambda: repo.get_project_for_user(project_id, current_user["id"]),
+        lambda: repo.list_project_summary_aggregates(current_user["id"], [project_id]),
+    )
+    if not project:
+        raise NotFoundError("Project not found.")
+    stats = aggregates.get(project_id, {})
 
     return ProjectSummaryOut(
         **project,
