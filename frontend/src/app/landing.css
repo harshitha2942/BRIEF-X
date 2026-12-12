@@ -351,3 +351,69 @@
     transform: none !important;
   }
 }
+
+/* --- Demo Access Modal Open & Close Animations --- */
+@keyframes brModalBackdropIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes brModalBackdropOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes brModalPanelIn {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 14px, 0) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes brModalPanelOut {
+  from {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  to {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.97);
+  }
+}
+
+.br-modal-backdrop.is-open {
+  animation: brModalBackdropIn 0.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.br-modal-backdrop.is-closing {
+  animation: brModalBackdropOut 0.18s ease forwards;
+}
+
+.br-modal-panel.is-open {
+  animation: brModalPanelIn 0.24s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.br-modal-panel.is-closing {
+  animation: brModalPanelOut 0.18s ease forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .br-modal-backdrop.is-open,
+  .br-modal-backdrop.is-closing,
+  .br-modal-panel.is-open,
+  .br-modal-panel.is-closing {
+    animation: none !important;
+  }
+}

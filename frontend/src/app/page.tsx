@@ -2,9 +2,11 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { ArrowRight, CheckCircle2, FileText, Layers, SearchCheck, Sparkles } from "lucide-react";
 import { BriefReadyLogo } from "@/components/BriefReadyLogo";
 import { LandingBriefStack3D } from "@/components/LandingBriefStack3D";
+import { LandingDemoModal } from "@/components/LandingDemoModal";
 import { useAuth } from "@/lib/auth-context";
 import "./landing.css";
 
@@ -45,9 +47,11 @@ const FEATURE_CARDS = [
 
 export default function HomePage() {
   const { user } = useAuth();
+  const router = useRouter();
   const heroStackRef = useRef<HTMLDivElement | null>(null);
   const featuresRef = useRef<HTMLDivElement | null>(null);
   const [cardsVisible, setCardsVisible] = useState(false);
+  const [demoModalOpen, setDemoModalOpen] = useState(false);
 
   useEffect(() => {
     const target = featuresRef.current;
@@ -114,15 +118,25 @@ export default function HomePage() {
       <header className="border-b border-[#C5DCE8] bg-[#FFFFFF]/90 backdrop-blur-md">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 py-4 flex items-center justify-between gap-3">
           <BriefReadyLogo variant="light-bg" />
-          <div className="flex items-center gap-2.5 sm:gap-3">
+          <div className="flex flex-wrap items-center justify-end gap-2 sm:gap-3">
             {user ? (
-              <Link
-                href="/dashboard"
-                className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
-              >
-                Open Workspace{" "}
-                <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
-              </Link>
+              <>
+                <button
+                  type="button"
+                  onClick={() => setDemoModalOpen(true)}
+                  className="br-btn-3d-secondary inline-flex items-center gap-1.5 rounded-xl border border-[#8CC9DA] bg-[#E0F1F7]/90 px-3.5 sm:px-4 py-2 text-sm font-semibold text-[#008C9E] hover:bg-[#CBEAF0] hover:text-[#102746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#008C9E]" />
+                  Try Demo
+                </button>
+                <Link
+                  href="/dashboard"
+                  className="group br-btn-3d-primary inline-flex items-center gap-2 rounded-xl bg-gradient-to-b from-[#00AFC0] to-[#008C9E] px-4 py-2 text-sm font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                >
+                  Open Workspace{" "}
+                  <ArrowRight className="w-4 h-4 transition-transform duration-200 group-hover:translate-x-0.5" />
+                </Link>
+              </>
             ) : (
               <>
                 <Link
@@ -137,6 +151,14 @@ export default function HomePage() {
                 >
                   Sign Up
                 </Link>
+                <button
+                  type="button"
+                  onClick={() => setDemoModalOpen(true)}
+                  className="br-btn-3d-secondary inline-flex items-center gap-1.5 rounded-xl border border-[#8CC9DA] bg-[#E0F1F7]/90 px-3.5 sm:px-4 py-2 text-sm font-semibold text-[#008C9E] hover:bg-[#CBEAF0] hover:text-[#102746] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#008C9E]"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#008C9E]" />
+                  Try Demo
+                </button>
               </>
             )}
           </div>
@@ -244,6 +266,15 @@ export default function HomePage() {
           ))}
         </div>
       </main>
+
+      <LandingDemoModal
+        open={demoModalOpen}
+        onClose={() => setDemoModalOpen(false)}
+        onContinue={() => {
+          setDemoModalOpen(false);
+          router.push("/login?demo=1");
+        }}
+      />
     </div>
   );
 }
